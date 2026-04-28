@@ -606,48 +606,29 @@
       class="hidden mt-5 rounded-2xl border border-secondary/20 bg-secondary/10 px-4 py-3 text-sm text-primary-dark">
     </div>
     <div id="reparto-editor-shell" class="hidden mt-6 border-t border-neutral-light pt-5">
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="relative flex-1">
-          <input
-            type="search"
-            id="reparto-search-input"
-            data-ignore-dirty="true"
-            placeholder="Filtrar"
-            class="w-full rounded-xl border border-neutral-light bg-white px-4 py-2.5 text-sm text-primary-dark shadow-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-dark sm:max-w-xs"
-            autocomplete="off"
-            spellcheck="false">
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            id="btn-toggle-participantes"
-            class="hidden rounded-full border border-neutral-light px-4 py-2 text-xs font-medium text-primary-dark transition-all duration-200 hover:border-primary/20 hover:bg-primary-light">
-            Ver participantes
-          </button>
-          <button
-            type="button"
-            id="btn-restablecer-reparto"
-            class="hidden rounded-full px-1 text-xs font-medium text-neutral-mid underline underline-offset-4 transition-colors duration-200 hover:text-primary-dark">
-            Restablecer reparto parejo
-          </button>
-        </div>
+      <div class="rounded-2xl border border-neutral-light bg-primary-light/30 p-4 sm:p-5">
+        <div id="reparto-access-list" class="flex flex-wrap gap-2"></div>
       </div>
+
+      <div id="reparto-focus-card" class="mt-5"></div>
+
       <div
         id="reparto-ajustes-section"
         class="hidden mt-5 rounded-2xl border border-neutral-light overflow-hidden">
         <div class="flex items-center justify-between gap-3 border-b border-neutral-light bg-primary-light/50 px-4 py-3">
           <div>
-            <h3 class="text-sm font-semibold text-primary-dark">Ajustes activos</h3>
+            <h3 class="text-sm font-semibold text-primary-dark">Excepciones activas</h3>
             <p id="reparto-ajustes-help" class="hidden mt-1 text-xs text-neutral-mid"></p>
           </div>
           <span id="reparto-ajustes-count" class="text-xs font-medium text-neutral-mid"></span>
         </div>
         <div id="reparto-ajustes-list" class="divide-y divide-neutral-light"></div>
       </div>
-      <div class="mt-5 rounded-2xl border border-neutral-light overflow-hidden">
+
+      <div id="reparto-rest-shell" class="mt-5 rounded-2xl border border-neutral-light overflow-hidden">
         <div class="flex items-center justify-between gap-3 border-b border-neutral-light bg-white px-4 py-3">
           <div>
-            <h3 id="reparto-regular-title" class="text-sm font-semibold text-primary-dark">Participantes</h3>
+            <h3 id="reparto-regular-title" class="text-sm font-semibold text-primary-dark">Resto del grupo</h3>
             <p id="reparto-regular-note" class="hidden mt-1 text-xs text-neutral-mid"></p>
           </div>
         </div>
@@ -664,25 +645,21 @@
       </div>
     </div>
     <div class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <button
-        type="button"
-        id="btn-personalizar-reparto"
-        class="inline-flex items-center justify-center rounded-full border border-neutral-light px-4 py-2 text-sm font-medium text-primary-dark transition-all duration-200 hover:border-primary/20 hover:bg-primary-light">
-        Ajustar reparto
-      </button>
       <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
         <button
           type="button"
-          id="btn-recalcular"
-          class="hidden rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-primary-dark">
-          Actualizar reparto
+          id="btn-personalizar-reparto"
+          class="inline-flex items-center justify-center rounded-full border border-neutral-light px-4 py-2 text-sm font-medium text-primary-dark transition-all duration-200 hover:border-primary/20 hover:bg-primary-light">
+          Cambiar reparto
         </button>
         <button
           type="button"
-          id="btn-recalcular-mobile"
-          class="hidden rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-primary-dark sm:hidden">
-          Actualizar reparto
+          id="btn-restablecer-reparto"
+          class="hidden inline-flex items-center justify-center rounded-full border border-neutral-light px-4 py-2 text-sm font-medium text-primary-dark transition-all duration-200 hover:border-secondary/20 hover:bg-secondary/10">
+          Restablecer excepciones
         </button>
+      </div>
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
         <button
           id="go-to-step-4"
           class="rounded-lg bg-secondary px-6 py-2.5 text-sm font-bold text-white transition-all duration-300 hover:bg-secondary-hover hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:bg-neutral-light disabled:text-neutral-mid disabled:hover:scale-100">
@@ -692,16 +669,87 @@
     </div>
     <div class="h-2 sm:hidden"></div>
   </div>
+  <div id="reparto-floating-bar" class="pointer-events-none fixed inset-x-4 bottom-6 z-50 hidden justify-center sm:inset-x-auto sm:right-8">
+    <div id="reparto-floating-panel" class="pointer-events-auto flex w-full max-w-sm items-center justify-between gap-3 rounded-2xl border border-neutral-light bg-white px-4 py-3 text-sm text-primary-dark shadow-[0_20px_40px_rgba(10,37,64,0.14)] sm:min-w-[320px]">
+      <div class="min-w-0">
+        <p id="reparto-floating-count" class="font-semibold text-primary-dark">1 cambio pendiente</p>
+        <p id="reparto-floating-note" class="mt-0.5 text-xs text-neutral-mid">Confírmalo antes de continuar.</p>
+      </div>
+      <button
+        type="button"
+        id="btn-recalcular"
+        class="shrink-0 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white transition-all duration-200 hover:bg-primary-dark">
+        Aplicar cambios
+      </button>
+      <button
+        type="button"
+        id="btn-recalcular-mobile"
+        class="hidden rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white transition-all duration-200 hover:bg-primary-dark">
+        Aplicar cambios
+      </button>
+    </div>
+  </div>
 </div>
 
 <!-- ✅ Animaciones/UX (sin tocar tu layout ni clases existentes) -->
 <style>
   /* Preferencias de accesibilidad */
   @media (prefers-reduced-motion: reduce) {
-    .recalc-attn, .recalc-ping, .recalc-pill {
+    .recalc-attn, .recalc-ping, .recalc-pill, .reparto-floating-enter, .reparto-floating-exit, .reparto-floating-pulse {
       animation: none !important;
       transition: none !important;
     }
+  }
+
+  @keyframes repartoFloatIn {
+    0% {
+      opacity: 0;
+      transform: translateY(22px) rotateX(-16deg) scale(0.96);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) rotateX(0deg) scale(1);
+    }
+  }
+
+  @keyframes repartoFloatOut {
+    0% {
+      opacity: 1;
+      transform: translateY(0) rotateX(0deg) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(18px) rotateX(12deg) scale(0.98);
+    }
+  }
+
+  @keyframes repartoFloatPulse {
+    0% {
+      transform: translateY(0) scale(1);
+      box-shadow: 0 20px 40px rgba(10, 37, 64, 0.14);
+    }
+    50% {
+      transform: translateY(-2px) scale(1.01);
+      box-shadow: 0 24px 44px rgba(10, 37, 64, 0.2);
+    }
+    100% {
+      transform: translateY(0) scale(1);
+      box-shadow: 0 20px 40px rgba(10, 37, 64, 0.14);
+    }
+  }
+
+  .reparto-floating-enter {
+    animation: repartoFloatIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: bottom center;
+  }
+
+  .reparto-floating-exit {
+    animation: repartoFloatOut 220ms ease-in both;
+    transform-origin: bottom center;
+  }
+
+  .reparto-floating-pulse {
+    animation: repartoFloatPulse 420ms ease-out 1;
   }
 
   @keyframes recalcFlash {

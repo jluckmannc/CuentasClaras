@@ -1,8 +1,8 @@
 export const participantsList = [];
 export const gastosList = [];
 
-// ✅ Datos de prueba si estás en #paso2
-if (window.location.hash === '#paso2') {
+// ✅ Datos de prueba si estás en pasos profundos del wizard
+if (['#paso2', '#paso3', '#paso4'].includes(window.location.hash)) {
   participantsList.push(
     { id: 1, nombre: "Camila" },
     { id: 2, nombre: "Esteban" },

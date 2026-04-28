@@ -237,12 +237,14 @@ export function initializeWizardNavigation() {
   } else if (window.location.hash === '#paso3') {
     activarWizardPaso(2);
     activarWizardPaso(3);
-    cambiarPaso(3);
+    hydrateGastosStep();
+    setPasoActual(3);
   } else if (window.location.hash === '#paso4') {
     activarWizardPaso(2);
     activarWizardPaso(3);
     activarWizardPaso(4);
-    cambiarPaso(4);
+    hydrateGastosStep();
+    setPasoActual(4);
   } else {
     setPasoActual(1);
   }
@@ -264,8 +266,14 @@ export function initializeWizardNavigation() {
   });
 
   botonPaso3?.addEventListener('click', () => {
-    if (!repartoUIState || repartoUIState.invalidReason || repartoUIState.dirty) {
+    if (!repartoUIState || repartoUIState.invalidReason) {
       renderRepartoUI();
+      return;
+    }
+
+    if (repartoUIState.dirty) {
+      renderRepartoUI();
+      pulseRepartoFloatingBar('Primero aplica los cambios.');
       return;
     }
 
@@ -521,6 +529,18 @@ function rowHasAdjustment(row) {
   return getEffectiveWeight(row) !== 1 || Boolean(parseLimitValue(row.limitInput));
 }
 
+function getActiveExceptionMode(row) {
+  if (parseLimitValue(row.limitInput) !== null) {
+    return 'limit';
+  }
+
+  if (row.weightMode === 'custom' || getEffectiveWeight(row) !== 1) {
+    return 'weight';
+  }
+
+  return 'none';
+}
+
 function calculateRoundedAllocations(entries, targetTotal) {
   const roundedAmounts = entries.map((entry) => Math.floor(entry.amount));
   let remainder = Math.round(targetTotal) - roundedAmounts.reduce((sum, value) => sum + value, 0);
@@ -661,6 +681,106 @@ function hasPendingAdjustmentChanges(state) {
   return current !== applied;
 }
 
+function createResetUndoSnapshot(state) {
+  return {
+    rows: state.rows.map((row) => ({
+      id: row.id,
+      weightMode: row.weightMode,
+      weightValue: row.weightValue,
+      customWeightInput: row.customWeightInput,
+      limitInput: row.limitInput,
+      estimatedAmount: row.estimatedAmount,
+      open: row.open
+    })),
+    appliedRows: (state.appliedRows || []).map((row) => ({ ...row })),
+    previousValidAmounts: [...state.previousValidAmounts],
+    dirty: state.dirty,
+    invalidReason: state.invalidReason,
+    editorOpen: state.editorOpen
+  };
+}
+
+function clearResetUndoState(state) {
+  if (!state) return;
+
+  if (state.lastResetTimerId) {
+    window.clearTimeout(state.lastResetTimerId);
+  }
+
+  if (state.lastResetDismissHandler) {
+    document.removeEventListener('click', state.lastResetDismissHandler);
+  }
+
+  state.lastResetSnapshot = null;
+  state.lastResetTimerId = null;
+  state.lastResetDismissHandler = null;
+}
+
+function finalizeResetUndoState(state) {
+  if (!state?.lastResetSnapshot) return;
+
+  applyRepartoChanges();
+  renderRepartoUI();
+}
+
+function scheduleResetUndoExpiry(state, delayMs = 4000) {
+  if (!state?.lastResetSnapshot) return;
+
+  if (state.lastResetTimerId) {
+    window.clearTimeout(state.lastResetTimerId);
+  }
+
+  if (state.lastResetDismissHandler) {
+    document.removeEventListener('click', state.lastResetDismissHandler);
+    state.lastResetDismissHandler = null;
+  }
+
+  state.lastResetTimerId = window.setTimeout(() => {
+    if (!repartoUIState || repartoUIState !== state) return;
+    finalizeResetUndoState(state);
+  }, delayMs);
+
+  const dismissHandler = (event) => {
+    if (!repartoUIState || repartoUIState !== state || !state.lastResetSnapshot) return;
+
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (target.closest('#btn-recalcular')) return;
+
+    finalizeResetUndoState(state);
+  };
+
+  state.lastResetDismissHandler = dismissHandler;
+  window.setTimeout(() => {
+    if (!repartoUIState || repartoUIState !== state || !state.lastResetSnapshot) return;
+    document.addEventListener('click', dismissHandler);
+  }, 0);
+}
+
+function restoreResetUndoSnapshot(state) {
+  if (!state?.lastResetSnapshot) return;
+
+  const snapshot = state.lastResetSnapshot;
+  state.rows.forEach((row) => {
+    const savedRow = snapshot.rows.find((item) => item.id === row.id);
+    if (!savedRow) return;
+
+    row.weightMode = savedRow.weightMode;
+    row.weightValue = savedRow.weightValue;
+    row.customWeightInput = savedRow.customWeightInput;
+    row.limitInput = savedRow.limitInput;
+    row.estimatedAmount = savedRow.estimatedAmount;
+    row.open = savedRow.open;
+  });
+
+  state.appliedRows = snapshot.appliedRows.map((row) => ({ ...row }));
+  state.previousValidAmounts = [...snapshot.previousValidAmounts];
+  state.dirty = snapshot.dirty;
+  state.invalidReason = snapshot.invalidReason;
+  state.editorOpen = snapshot.editorOpen;
+  clearResetUndoState(state);
+}
+
 function ensureRepartoState(force = false) {
   const source = buildRepartoBaseRows();
 
@@ -679,7 +799,10 @@ function ensureRepartoState(force = false) {
     dirty: false,
     invalidReason: '',
     previousValidAmounts: source.rows.map((row) => Math.round(row.baseAmount)),
-    appliedRows: cloneAdjustmentState(source.rows)
+    appliedRows: cloneAdjustmentState(source.rows),
+    lastResetSnapshot: null,
+    lastResetTimerId: null,
+    lastResetDismissHandler: null
   };
 
   applyRepartoChanges({ markDirty: false });
@@ -725,15 +848,78 @@ function applyRepartoChanges({ markDirty = true } = {}) {
 
   repartoUIState.appliedRows = cloneAdjustmentState(repartoUIState.rows);
   repartoUIState.dirty = false;
+  clearResetUndoState(repartoUIState);
 }
 
 function getSummaryPills(state) {
   const expenseCount = getCurrentSourceData().expenses.length;
   return [
     `${expenseCount} ${expenseCount === 1 ? 'gasto' : 'gastos'}`,
-    `${state.rows.length} ${state.rows.length === 1 ? 'persona' : 'personas'}`,
-    `${getAdjustmentCount(state.rows)} ajuste${getAdjustmentCount(state.rows) === 1 ? '' : 's'} activo${getAdjustmentCount(state.rows) === 1 ? '' : 's'}`
+    `${state.rows.length} ${state.rows.length === 1 ? 'persona' : 'personas'}`
   ];
+}
+
+function getRowAdjustmentSnapshot(row) {
+  return {
+    id: row.id,
+    weightMode: row.weightMode,
+    weightValue: row.weightValue,
+    customWeightInput: row.customWeightInput,
+    limitInput: row.limitInput
+  };
+}
+
+function snapshotHasAdjustment(snapshot) {
+  if (!snapshot) return false;
+
+  return !(
+    snapshot.weightMode === 'preset' &&
+    Number(snapshot.weightValue || 1) === 1 &&
+    !String(snapshot.customWeightInput || '').trim() &&
+    !String(snapshot.limitInput || '').trim()
+  );
+}
+
+function getAppliedRowState(state, rowId) {
+  return state.appliedRows.find((row) => row.id === rowId) || null;
+}
+
+function rowWasAdjusted(row, state) {
+  return snapshotHasAdjustment(getAppliedRowState(state, row.id));
+}
+
+function rowHasPendingChange(row, state) {
+  const appliedSnapshot = getAppliedRowState(state, row.id) || {
+    id: row.id,
+    weightMode: 'preset',
+    weightValue: 1,
+    customWeightInput: '',
+    limitInput: ''
+  };
+
+  return JSON.stringify(getRowAdjustmentSnapshot(row)) !== JSON.stringify(appliedSnapshot);
+}
+
+function getPendingAdjustmentCount(state) {
+  return state.rows.filter((row) => rowHasPendingChange(row, state)).length;
+}
+
+function getAdjustmentSummaryFromSnapshot(snapshot) {
+  const pieces = [];
+  if (!snapshot) return '';
+
+  const weight = Number(snapshot.weightValue || 1);
+  const hasLimit = Boolean(parseLimitValue(snapshot.limitInput));
+
+  if (weight !== 1) {
+    pieces.push(`Peso ${formatWeightLabel(weight)}`);
+  }
+
+  if (hasLimit) {
+    pieces.push(`Tope ${formatCurrency(parseLimitValue(snapshot.limitInput))}`);
+  }
+
+  return pieces.join(' · ');
 }
 
 function getRowSummary(row) {
@@ -883,7 +1069,7 @@ function getEmptyStateMarkup(message) {
   `;
 }
 
-function renderRepartoUI() {
+function renderRepartoUILegacy() {
   const state = ensureRepartoState();
   const stepRoot = document.getElementById('step-reparto');
   const summaryNote = document.getElementById('reparto-summary-note');
@@ -923,7 +1109,6 @@ function renderRepartoUI() {
     !footerNote ||
     !totalDisplay ||
     !toggleButton ||
-    !resetButton ||
     !personalizeButton ||
     !recalcButton ||
     !recalcMobileButton ||
@@ -1027,7 +1212,9 @@ function renderRepartoUI() {
   );
   toggleButton.textContent = hideRegularRows ? 'Ver todos' : 'Ver menos';
 
-  resetButton.classList.toggle('hidden', !state.editorOpen || adjustmentCount === 0);
+  if (resetButton) {
+    resetButton.classList.toggle('hidden', !state.editorOpen || adjustmentCount === 0);
+  }
 
   personalizeButton.textContent = state.editorOpen ? 'Cerrar ajustes' : 'Ajustar reparto';
 
@@ -1048,7 +1235,7 @@ function renderRepartoUI() {
   bindRepartoEvents();
 }
 
-function bindRepartoEvents() {
+function bindRepartoEventsLegacy() {
   const state = repartoUIState;
   if (!state) return;
 
@@ -1214,6 +1401,589 @@ function bindRepartoEvents() {
       if (!row) return;
 
       resetRowAdjustments(row);
+      updateDraftRepartoState();
+      renderRepartoUI();
+    });
+  });
+}
+
+function initializePasoRepartoViewLegacy(force = false) {
+  ensureRepartoState(force);
+  renderRepartoUI();
+}
+
+function getCurrentAdjustmentSummary(row) {
+  const pieces = [];
+  const weight = getEffectiveWeight(row);
+  const limit = parseLimitValue(row.limitInput);
+
+  if (weight !== 1) {
+    pieces.push(`Peso ${formatWeightLabel(weight)}`);
+  }
+
+  if (limit !== null) {
+    pieces.push(`Tope ${formatCurrency(limit)}`);
+  }
+
+  return pieces.join(' · ');
+}
+
+function getAppliedAdjustmentSnapshotV2(state, rowId) {
+  return state.appliedRows.find((row) => row.id === rowId) || null;
+}
+
+function snapshotHasAdjustmentV2(snapshot) {
+  if (!snapshot) return false;
+
+  return !(
+    snapshot.weightMode === 'preset' &&
+    Number(snapshot.weightValue || 1) === 1 &&
+    !String(snapshot.customWeightInput || '').trim() &&
+    !String(snapshot.limitInput || '').trim()
+  );
+}
+
+function rowWasAdjustedV2(row, state) {
+  return snapshotHasAdjustmentV2(getAppliedAdjustmentSnapshotV2(state, row.id));
+}
+
+function rowHasPendingChangeV2(row, state) {
+  const appliedSnapshot = getAppliedAdjustmentSnapshotV2(state, row.id) || {
+    id: row.id,
+    weightMode: 'preset',
+    weightValue: 1,
+    customWeightInput: '',
+    limitInput: ''
+  };
+
+  return JSON.stringify(getRowAdjustmentSnapshot(row)) !== JSON.stringify(appliedSnapshot);
+}
+
+function getPendingCountV2(state) {
+  return state.rows.filter((row) => rowHasPendingChangeV2(row, state)).length;
+}
+
+function getFocusedRowV2(state) {
+  return state.rows.find((row) => row.open) || null;
+}
+
+function setFocusedRowV2(state, rowId = null) {
+  state.rows.forEach((row) => {
+    row.open = row.id === rowId;
+  });
+}
+
+function getAccessChipMarkupV2(row, isActive = false) {
+  return `
+    <button
+      type="button"
+      data-reparto-action="focus-row"
+      data-row-id="${escapeHtml(row.id)}"
+      class="rounded-full border px-3 py-2 text-sm font-medium transition-all duration-200 ${
+        isActive
+          ? 'border-primary-dark bg-primary-dark text-white'
+          : 'border-neutral-light bg-white text-primary-dark hover:border-primary/20 hover:bg-primary-light'
+      }">
+      ${escapeHtml(row.name)}
+    </button>
+  `;
+}
+
+function getAppliedSummaryV2(row, state) {
+  const snapshot = getAppliedAdjustmentSnapshotV2(state, row.id);
+  if (!snapshot) return '';
+
+  const pieces = [];
+  const weight = Number(snapshot.weightValue || 1);
+  const limit = parseLimitValue(snapshot.limitInput);
+
+  if (weight !== 1) {
+    pieces.push(`Peso ${formatWeightLabel(weight)}`);
+  }
+
+  if (limit !== null) {
+    pieces.push(`Tope ${formatCurrency(limit)}`);
+  }
+
+  return pieces.join(' · ');
+}
+
+function getFocusCardMarkupV2(row, state) {
+  if (!row) {
+    return `
+      <div class="rounded-2xl border border-dashed border-neutral-light bg-white px-5 py-7 text-sm text-neutral-mid">
+        Selecciona a alguien para ajustar su reparto.
+      </div>
+    `;
+  }
+
+  const pending = rowHasPendingChangeV2(row, state);
+  const currentSummary = getCurrentAdjustmentSummary(row);
+  const appliedSummary = getAppliedSummaryV2(row, state);
+  const summary = currentSummary || (pending && appliedSummary ? 'Se quitará esta excepción al aplicar cambios.' : '');
+  const activeMode = getActiveExceptionMode(row);
+
+  return `
+    <section class="rounded-2xl border border-neutral-light ${pending ? 'bg-secondary/10' : 'bg-white'} p-5 shadow-sm transition-all duration-200">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <p class="text-lg font-semibold text-primary-dark">Ajustando a ${escapeHtml(row.name)}</p>
+            ${
+              pending
+                ? '<span class="inline-flex items-center rounded-full bg-secondary/15 px-2.5 py-1 text-[11px] font-semibold text-primary-dark">Pendiente</span>'
+                : ''
+            }
+          </div>
+          <p class="mt-2 text-sm text-neutral-mid">Actualmente figura con ${formatCurrency(row.estimatedAmount)}</p>
+          ${summary ? `<p class="mt-3 text-sm font-medium text-primary-dark">${escapeHtml(summary)}</p>` : ''}
+        </div>
+        ${
+          rowHasAdjustment(row) || rowWasAdjustedV2(row, state)
+            ? `
+              <button
+                type="button"
+                data-reparto-action="reset-row"
+                data-row-id="${escapeHtml(row.id)}"
+                class="inline-flex items-center justify-center rounded-full border border-neutral-light px-3 py-2 text-xs font-medium text-primary-dark transition-all duration-200 hover:border-secondary/30 hover:bg-secondary/10 hover:text-secondary">
+                Quitar ajuste
+              </button>
+            `
+            : ''
+        }
+      </div>
+      <div class="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-mid">Peso</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            ${REPARTO_PRESET_WEIGHTS.map((value) => getWeightChipMarkup(row, value)).join('')}
+          </div>
+          ${getCustomWeightMarkup(row)}
+          ${
+            activeMode === 'limit'
+              ? '<p class="mt-2 text-xs text-neutral-mid">Si eliges un peso, el tope se quitará.</p>'
+              : ''
+          }
+        </div>
+        <label class="block">
+          <span class="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-mid">Tope máximo</span>
+          <input
+            type="text"
+            inputmode="numeric"
+            data-row-id="${escapeHtml(row.id)}"
+            data-reparto-action="limit-input"
+            value="${escapeHtml(row.limitInput)}"
+            placeholder="Sin tope"
+            class="mt-3 w-full rounded-xl border border-neutral-light px-3 py-2 text-sm text-primary-dark transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-dark"
+          >
+          ${
+            activeMode === 'weight'
+              ? '<p class="mt-2 text-xs text-neutral-mid">Si agregas un tope, el peso volverá a 1x.</p>'
+              : ''
+          }
+        </label>
+      </div>
+    </section>
+  `;
+}
+
+function getExceptionItemMarkupV2(row, state) {
+  const pending = rowHasPendingChangeV2(row, state);
+  const currentSummary = getCurrentAdjustmentSummary(row);
+  const appliedSummary = getAppliedSummaryV2(row, state);
+  const summary = currentSummary || (pending && appliedSummary ? 'Se quitará esta excepción.' : appliedSummary || 'Sin cambios visibles.');
+
+  return `
+    <article class="bg-white px-4 py-4">
+      <div class="flex items-start justify-between gap-4">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <p class="truncate text-sm font-semibold text-primary-dark">${escapeHtml(row.name)}</p>
+            ${
+              pending
+                ? '<span class="inline-flex items-center rounded-full bg-secondary/15 px-2 py-0.5 text-[10px] font-semibold text-primary-dark">Pendiente</span>'
+                : ''
+            }
+          </div>
+          <p class="mt-1 text-xs text-neutral-mid">${escapeHtml(summary)}</p>
+        </div>
+        <div class="shrink-0 text-right">
+          <p class="text-sm font-semibold text-primary-dark">${formatCurrency(row.estimatedAmount)}</p>
+          <button
+            type="button"
+            data-reparto-action="focus-row"
+            data-row-id="${escapeHtml(row.id)}"
+            class="mt-2 inline-flex items-center justify-center rounded-full border border-neutral-light px-3 py-1.5 text-xs font-medium text-primary-dark transition-all duration-200 hover:border-primary/25 hover:bg-primary-light">
+            Editar
+          </button>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function getRestRowMarkupV2(row) {
+  return `
+    <article class="bg-white px-4 py-4">
+      <div class="flex items-center justify-between gap-4">
+        <div class="min-w-0">
+          <p class="truncate text-sm font-semibold text-primary-dark">${escapeHtml(row.name)}</p>
+          <p class="mt-1 text-xs text-neutral-mid">Actualmente figura con ${formatCurrency(row.estimatedAmount)}</p>
+        </div>
+        <button
+          type="button"
+          data-reparto-action="focus-row"
+          data-row-id="${escapeHtml(row.id)}"
+          class="inline-flex items-center justify-center rounded-full border border-neutral-light px-3 py-1.5 text-xs font-medium text-primary-dark transition-all duration-200 hover:border-primary/25 hover:bg-primary-light">
+          Ajustar
+        </button>
+      </div>
+    </article>
+  `;
+}
+
+function showRepartoFloatingBarV2(bar, panel) {
+  if (!bar || !panel || bar.dataset.visible === 'true') return;
+
+  if (bar.dataset.hideTimer) {
+    window.clearTimeout(Number(bar.dataset.hideTimer));
+    bar.dataset.hideTimer = '';
+  }
+
+  bar.classList.remove('hidden');
+  bar.classList.add('flex');
+  bar.dataset.visible = 'true';
+  panel.classList.remove('reparto-floating-exit', 'reparto-floating-pulse');
+  void panel.offsetWidth;
+  panel.classList.add('reparto-floating-enter');
+}
+
+function hideRepartoFloatingBarV2(bar, panel) {
+  if (!bar || !panel || bar.dataset.visible !== 'true') return;
+
+  bar.dataset.visible = 'false';
+  panel.classList.remove('reparto-floating-enter', 'reparto-floating-pulse');
+  panel.classList.add('reparto-floating-exit');
+
+  const timer = window.setTimeout(() => {
+    if (bar.dataset.visible === 'true') return;
+    bar.classList.add('hidden');
+    bar.classList.remove('flex');
+    panel.classList.remove('reparto-floating-exit');
+  }, 260);
+
+  bar.dataset.hideTimer = String(timer);
+}
+
+function pulseRepartoFloatingBar(noteText = 'Primero aplica los cambios.') {
+  const bar = document.getElementById('reparto-floating-bar');
+  const panel = document.getElementById('reparto-floating-panel');
+  const note = document.getElementById('reparto-floating-note');
+  if (!bar || !panel || !note || bar.dataset.visible !== 'true') return;
+
+  note.textContent = noteText;
+  panel.classList.remove('reparto-floating-pulse');
+  void panel.offsetWidth;
+  panel.classList.add('reparto-floating-pulse');
+}
+
+function renderRepartoUI() {
+  const state = ensureRepartoState();
+  const summaryNote = document.getElementById('reparto-summary-note');
+  const statusChip = document.getElementById('reparto-status-chip');
+  const summaryPills = document.getElementById('reparto-summary-pills');
+  const dirtyBanner = document.getElementById('reparto-dirty-banner');
+  const editorShell = document.getElementById('reparto-editor-shell');
+  const accessList = document.getElementById('reparto-access-list');
+  const focusCard = document.getElementById('reparto-focus-card');
+  const ajustesSection = document.getElementById('reparto-ajustes-section');
+  const ajustesCount = document.getElementById('reparto-ajustes-count');
+  const ajustesList = document.getElementById('reparto-ajustes-list');
+  const restShell = document.getElementById('reparto-rest-shell');
+  const regularTitle = document.getElementById('reparto-regular-title');
+  const regularNote = document.getElementById('reparto-regular-note');
+  const regularList = document.getElementById('tabla-reparto');
+  const footerNote = document.getElementById('reparto-footer-note');
+  const totalDisplay = document.getElementById('reparto-total-display');
+  const resetButton = document.getElementById('btn-restablecer-reparto');
+  const personalizeButton = document.getElementById('btn-personalizar-reparto');
+  const recalcButton = document.getElementById('btn-recalcular');
+  const continueButton = document.getElementById('go-to-step-4');
+  const floatingBar = document.getElementById('reparto-floating-bar');
+  const floatingCount = document.getElementById('reparto-floating-count');
+  const floatingNote = document.getElementById('reparto-floating-note');
+  const floatingPanel = document.getElementById('reparto-floating-panel');
+
+  if (
+    !summaryNote ||
+    !statusChip ||
+    !summaryPills ||
+    !dirtyBanner ||
+    !editorShell ||
+    !accessList ||
+    !focusCard ||
+    !ajustesSection ||
+    !ajustesCount ||
+    !ajustesList ||
+    !restShell ||
+    !regularTitle ||
+    !regularNote ||
+    !regularList ||
+    !footerNote ||
+    !totalDisplay ||
+    !personalizeButton ||
+    !recalcButton ||
+    !continueButton ||
+    !floatingBar ||
+    !floatingCount ||
+    !floatingNote ||
+    !floatingPanel
+  ) {
+    return;
+  }
+
+  const adjustmentRows = state.rows.filter((row) => rowHasAdjustment(row) || rowWasAdjustedV2(row, state));
+  const adjustmentCount = adjustmentRows.length;
+  const pendingCount = getPendingCountV2(state);
+  const accessRows = [...state.rows];
+  const regularRows = state.rows.filter((row) => !adjustmentRows.some((item) => item.id === row.id));
+  const focusedRow = getFocusedRowV2(state);
+
+  summaryNote.textContent = state.editorOpen
+    ? 'Haz excepciones si alguien debe asumir más, menos o tiene un tope.'
+    : 'Se calcula autom\u00e1ticamente seg\u00fan los gastos registrados.';
+
+  statusChip.className =
+    'inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ' +
+    (state.invalidReason || pendingCount
+      ? 'bg-secondary/10 text-primary-dark'
+      : 'bg-primary-light text-primary-dark');
+
+  if (state.invalidReason) {
+    statusChip.textContent = 'Revisa topes';
+    statusChip.classList.remove('hidden');
+  } else if (pendingCount) {
+    statusChip.textContent = 'Pendiente';
+    statusChip.classList.remove('hidden');
+  } else if (adjustmentCount) {
+    statusChip.textContent = 'Ajustado';
+    statusChip.classList.remove('hidden');
+  } else {
+    statusChip.textContent = '';
+    statusChip.classList.add('hidden');
+  }
+
+  summaryPills.innerHTML = getSummaryPills(state)
+    .map(
+      (pill) => `
+        <span class="inline-flex items-center rounded-full border border-neutral-light bg-white px-3 py-1 text-xs font-medium text-primary-dark">
+          ${escapeHtml(pill)}
+        </span>
+      `
+    )
+    .join('');
+
+  dirtyBanner.className = 'hidden';
+  dirtyBanner.textContent = '';
+  dirtyBanner.innerHTML = '';
+
+  editorShell.classList.toggle('hidden', !state.editorOpen);
+  accessList.innerHTML = accessRows.length
+    ? accessRows.map((row) => getAccessChipMarkupV2(row, focusedRow?.id === row.id)).join('')
+    : '<p class="text-sm text-neutral-mid">No hay participantes para ajustar.</p>';
+  focusCard.innerHTML = state.editorOpen ? getFocusCardMarkupV2(focusedRow, state) : '';
+
+  ajustesSection.classList.toggle('hidden', !state.editorOpen || adjustmentRows.length === 0);
+  ajustesCount.textContent = adjustmentRows.length ? `${adjustmentRows.length}` : '';
+  ajustesList.innerHTML = adjustmentRows.length
+    ? adjustmentRows.map((row) => getExceptionItemMarkupV2(row, state)).join('')
+    : '';
+
+  restShell.classList.add('hidden');
+  regularTitle.textContent = 'Resto del grupo';
+  regularNote.textContent = '';
+  regularNote.classList.add('hidden');
+  regularList.innerHTML = '';
+
+  if (resetButton) {
+    resetButton.classList.toggle('hidden', !state.editorOpen || adjustmentCount === 0);
+    resetButton.textContent = 'Restablecer excepciones';
+  }
+
+  personalizeButton.textContent = state.editorOpen ? 'Cerrar ajustes' : 'Cambiar reparto';
+
+  if (state.lastResetSnapshot) {
+    floatingCount.textContent = 'Excepciones restablecidas';
+    floatingNote.textContent = 'Puedes deshacer esta acción.';
+    recalcButton.textContent = 'Deshacer';
+    recalcButton.disabled = false;
+    showRepartoFloatingBarV2(floatingBar, floatingPanel);
+  } else if (pendingCount > 0) {
+    floatingCount.textContent = `${pendingCount} ${pendingCount === 1 ? 'cambio pendiente' : 'cambios pendientes'}`;
+    floatingNote.textContent = state.invalidReason
+      ? 'Revisa los topes antes de aplicar.'
+      : 'Confírmalo antes de continuar.';
+    recalcButton.textContent = 'Aplicar cambios';
+    showRepartoFloatingBarV2(floatingBar, floatingPanel);
+  } else {
+    hideRepartoFloatingBarV2(floatingBar, floatingPanel);
+  }
+
+  recalcButton.disabled = state.lastResetSnapshot ? false : (pendingCount > 0 ? Boolean(state.invalidReason) : false);
+  continueButton.disabled = Boolean(state.invalidReason);
+  footerNote.textContent = state.invalidReason ? 'Revisa los topes.' : '';
+  footerNote.classList.toggle('hidden', !footerNote.textContent);
+  totalDisplay.textContent = formatCurrency(state.totalAmount);
+
+  bindRepartoEvents();
+}
+
+function bindRepartoEvents() {
+  const state = repartoUIState;
+  if (!state) return;
+
+  const personalizeButton = document.getElementById('btn-personalizar-reparto');
+  const resetButton = document.getElementById('btn-restablecer-reparto');
+  const recalcButton = document.getElementById('btn-recalcular');
+  const stepRoot = document.getElementById('step-reparto');
+
+  if (personalizeButton) {
+    personalizeButton.onclick = () => {
+      state.editorOpen = !state.editorOpen;
+      if (!state.editorOpen) {
+        setFocusedRowV2(state, null);
+      }
+      renderRepartoUI();
+    };
+  }
+
+  if (resetButton) {
+    resetButton.onclick = () => {
+      const hasSomethingToRestore = state.rows.some((row) => rowHasAdjustment(row) || rowWasAdjustedV2(row, state));
+      if (hasSomethingToRestore) {
+        clearResetUndoState(state);
+        state.lastResetSnapshot = createResetUndoSnapshot(state);
+        scheduleResetUndoExpiry(state);
+      }
+
+      state.rows.forEach((row) => {
+        resetRowAdjustments(row);
+      });
+      updateDraftRepartoState();
+      renderRepartoUI();
+    };
+  }
+
+  if (recalcButton) {
+    recalcButton.onclick = () => {
+      if (state.lastResetSnapshot) {
+        restoreResetUndoSnapshot(state);
+        renderRepartoUI();
+        return;
+      }
+
+      applyRepartoChanges();
+      renderRepartoUI();
+    };
+  }
+
+  if (!stepRoot) return;
+
+  stepRoot.querySelectorAll('[data-reparto-action="focus-row"]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const row = state.rows.find((item) => item.id === button.dataset.rowId);
+      if (!row) return;
+
+      state.editorOpen = true;
+      setFocusedRowV2(state, row.id);
+      renderRepartoUI();
+    });
+  });
+
+  stepRoot.querySelectorAll('[data-reparto-action="set-weight"]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const row = state.rows.find((item) => item.id === button.dataset.rowId);
+      const nextWeight = Number(button.dataset.weight);
+      if (!row || !Number.isFinite(nextWeight) || nextWeight <= 0) return;
+
+      row.weightMode = 'preset';
+      row.weightValue = nextWeight;
+      row.customWeightInput = '';
+      row.limitInput = '';
+      clearResetUndoState(state);
+      setFocusedRowV2(state, row.id);
+      updateDraftRepartoState();
+      renderRepartoUI();
+    });
+  });
+
+  stepRoot.querySelectorAll('[data-reparto-action="activate-custom-weight"]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const row = state.rows.find((item) => item.id === button.dataset.rowId);
+      if (!row) return;
+
+      row.weightMode = 'custom';
+      row.limitInput = '';
+      clearResetUndoState(state);
+      if (!row.customWeightInput) {
+        const nextDefaultWeight = getEffectiveWeight(row) === 1 ? '1,25' : String(getEffectiveWeight(row)).replace('.', ',');
+        row.customWeightInput = nextDefaultWeight;
+      }
+      setFocusedRowV2(state, row.id);
+      updateDraftRepartoState();
+      renderRepartoUI();
+    });
+  });
+
+  stepRoot.querySelectorAll('[data-reparto-action="custom-weight-input"]').forEach((input) => {
+    input.addEventListener('input', () => {
+      const row = state.rows.find((item) => item.id === input.dataset.rowId);
+      if (!row) return;
+
+      row.weightMode = 'custom';
+      row.limitInput = '';
+      row.customWeightInput = String(input.value || '').replace(/[^0-9,.\s]/g, '').trim();
+      const parsedWeight = parsePositiveNumber(row.customWeightInput);
+      row.weightValue = parsedWeight === null ? 1 : Number(parsedWeight.toFixed(2));
+      clearResetUndoState(state);
+      setFocusedRowV2(state, row.id);
+      updateDraftRepartoState();
+    });
+
+    input.addEventListener('blur', () => {
+      renderRepartoUI();
+    });
+  });
+
+  stepRoot.querySelectorAll('[data-reparto-action="limit-input"]').forEach((input) => {
+    input.addEventListener('input', () => {
+      const row = state.rows.find((item) => item.id === input.dataset.rowId);
+      if (!row) return;
+
+      row.limitInput = String(input.value || '').replace(/\D/g, '');
+      if (row.limitInput) {
+        row.weightMode = 'preset';
+        row.weightValue = 1;
+        row.customWeightInput = '';
+      }
+      clearResetUndoState(state);
+      setFocusedRowV2(state, row.id);
+      updateDraftRepartoState();
+    });
+
+    input.addEventListener('blur', () => {
+      renderRepartoUI();
+    });
+  });
+
+  stepRoot.querySelectorAll('[data-reparto-action="reset-row"]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const row = state.rows.find((item) => item.id === button.dataset.rowId);
+      if (!row) return;
+
+      resetRowAdjustments(row);
+      clearResetUndoState(state);
+      setFocusedRowV2(state, row.id);
       updateDraftRepartoState();
       renderRepartoUI();
     });
