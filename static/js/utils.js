@@ -47,6 +47,7 @@ const REPARTO_FALLBACK_EXPENSES = [
 
 let _pasoActual = 1;
 let repartoUIState = null;
+let repartoWarningToastTimerId = null;
 
 export function getPasoActual() {
   return _pasoActual;
@@ -266,8 +267,13 @@ export function initializeWizardNavigation() {
   });
 
   botonPaso3?.addEventListener('click', () => {
-    if (!repartoUIState || repartoUIState.invalidReason) {
+    if (!repartoUIState) {
       renderRepartoUI();
+      return;
+    }
+
+    if (repartoUIState.invalidReason) {
+      notifyInvalidRepartoState(repartoUIState.invalidReason);
       return;
     }
 
@@ -353,6 +359,28 @@ export function showToast(message) {
   window.setTimeout(() => {
     toast.classList.add('hidden');
   }, 2000);
+}
+
+function showRepartoWarningToast(message) {
+  const toast = document.getElementById('toastRepartoWarning');
+  if (!toast) return;
+
+  if (repartoWarningToastTimerId) {
+    window.clearTimeout(repartoWarningToastTimerId);
+    repartoWarningToastTimerId = null;
+  }
+
+  toast.textContent = message;
+  toast.classList.remove('hidden', 'opacity-0', '-translate-y-2');
+  toast.classList.add('opacity-100', 'translate-y-0');
+
+  repartoWarningToastTimerId = window.setTimeout(() => {
+    toast.classList.remove('opacity-100', 'translate-y-0');
+    toast.classList.add('opacity-0', '-translate-y-2');
+    window.setTimeout(() => {
+      toast.classList.add('hidden');
+    }, 300);
+  }, 2600);
 }
 
 function getExpenseTotalAmount(expense) {
@@ -721,6 +749,7 @@ function finalizeResetUndoState(state) {
 
   applyRepartoChanges();
   renderRepartoUI();
+  smoothScrollToTopSlow();
 }
 
 function scheduleResetUndoExpiry(state, delayMs = 4000) {
@@ -1687,6 +1716,12 @@ function pulseRepartoFloatingBar(noteText = 'Primero aplica los cambios.') {
   panel.classList.add('reparto-floating-pulse');
 }
 
+function notifyInvalidRepartoState(message = 'Los topes actuales no alcanzan para repartir el total.') {
+  renderRepartoUI();
+  pulseRepartoFloatingBar(message);
+  showRepartoWarningToast(message);
+}
+
 function renderRepartoUI() {
   const state = ensureRepartoState();
   const summaryNote = document.getElementById('reparto-summary-note');
@@ -1823,15 +1858,15 @@ function renderRepartoUI() {
     floatingNote.textContent = state.invalidReason
       ? 'Revisa los topes antes de aplicar.'
       : 'Confírmalo antes de continuar.';
-    recalcButton.textContent = 'Aplicar cambios';
+    recalcButton.textContent = state.invalidReason ? 'Revisar topes' : 'Aplicar cambios';
     showRepartoFloatingBarV2(floatingBar, floatingPanel);
   } else {
     hideRepartoFloatingBarV2(floatingBar, floatingPanel);
   }
 
-  recalcButton.disabled = state.lastResetSnapshot ? false : (pendingCount > 0 ? Boolean(state.invalidReason) : false);
-  continueButton.disabled = Boolean(state.invalidReason);
-  footerNote.textContent = state.invalidReason ? 'Revisa los topes.' : '';
+  recalcButton.disabled = false;
+  continueButton.disabled = false;
+  footerNote.textContent = state.invalidReason ? state.invalidReason : '';
   footerNote.classList.toggle('hidden', !footerNote.textContent);
   totalDisplay.textContent = formatCurrency(state.totalAmount);
 
@@ -1879,6 +1914,11 @@ function bindRepartoEvents() {
       if (state.lastResetSnapshot) {
         restoreResetUndoSnapshot(state);
         renderRepartoUI();
+        return;
+      }
+
+      if (state.invalidReason) {
+        notifyInvalidRepartoState(state.invalidReason);
         return;
       }
 
@@ -2014,6 +2054,44 @@ export function restartAnimationClass(element, className) {
   element.classList.remove(className);
   void element.offsetWidth;
   element.classList.add(className);
+}
+
+function smoothScrollElementIntoView(element, offset = 24) {
+  if (!element) return;
+
+  const rect = element.getBoundingClientRect();
+  const targetTop = Math.max(window.scrollY + rect.top - offset, 0);
+
+  if (window.scrollY <= targetTop + 8) return;
+
+  window.scrollTo({
+    top: targetTop,
+    behavior: 'smooth'
+  });
+}
+
+function smoothScrollToTopSlow(duration = 720) {
+  const startY = window.scrollY;
+  if (startY <= 0) return;
+
+  const startTime = performance.now();
+
+  const easeOutCubic = (progress) => 1 - Math.pow(1 - progress, 3);
+
+  const step = (currentTime) => {
+    const elapsed = currentTime - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    const easedProgress = easeOutCubic(progress);
+    const nextY = Math.round(startY * (1 - easedProgress));
+
+    window.scrollTo(0, nextY);
+
+    if (progress < 1) {
+      window.requestAnimationFrame(step);
+    }
+  };
+
+  window.requestAnimationFrame(step);
 }
 
 export function ensureRecalcNudgeStyles() {
