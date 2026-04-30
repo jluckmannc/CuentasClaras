@@ -1102,6 +1102,44 @@ function getEmptyStateMarkup(message) {
   `;
 }
 
+function getRepartoResetControlState(adjustmentCount) {
+  const isSingleException = adjustmentCount === 1;
+
+  return {
+    show: adjustmentCount > 0,
+    desktopLabel: 'Restablecer excepciones',
+    desktopAccessibleLabel: 'Restablecer excepciones y volver al reparto automático.',
+    mobileLabel: isSingleException ? 'Quitar excepción' : 'Quitar excepciones',
+    mobileAccessibleLabel: isSingleException
+      ? 'Quitar esta excepción y volver al reparto automático.'
+      : 'Quitar todas las excepciones y volver al reparto automático.',
+  };
+}
+
+function syncRepartoResetControls(state, adjustmentCount) {
+  const mobileActionWrap = document.getElementById('reparto-ajustes-mobile-action');
+  const desktopButton = document.getElementById('btn-restablecer-reparto-desktop');
+  const mobileButton = document.getElementById('btn-restablecer-reparto');
+  const controlState = getRepartoResetControlState(adjustmentCount);
+  const shouldShow = state.editorOpen && controlState.show;
+
+  mobileActionWrap?.classList.toggle('hidden', !shouldShow);
+
+  if (desktopButton) {
+    desktopButton.classList.toggle('hidden', !shouldShow);
+    desktopButton.textContent = controlState.desktopLabel;
+    desktopButton.setAttribute('aria-label', controlState.desktopAccessibleLabel);
+    desktopButton.setAttribute('title', controlState.desktopAccessibleLabel);
+  }
+
+  if (mobileButton) {
+    mobileButton.classList.toggle('hidden', !shouldShow);
+    mobileButton.textContent = controlState.mobileLabel;
+    mobileButton.setAttribute('aria-label', controlState.mobileAccessibleLabel);
+    mobileButton.setAttribute('title', controlState.mobileAccessibleLabel);
+  }
+}
+
 function renderRepartoUILegacy() {
   const state = ensureRepartoState();
   const stepRoot = document.getElementById('step-reparto');
@@ -1119,7 +1157,6 @@ function renderRepartoUILegacy() {
   const footerNote = document.getElementById('reparto-footer-note');
   const totalDisplay = document.getElementById('reparto-total-display');
   const toggleButton = document.getElementById('btn-toggle-participantes');
-  const resetButton = document.getElementById('btn-restablecer-reparto');
   const personalizeButton = document.getElementById('btn-personalizar-reparto');
   const recalcButton = document.getElementById('btn-recalcular');
   const recalcMobileButton = document.getElementById('btn-recalcular-mobile');
@@ -1273,7 +1310,7 @@ function bindRepartoEventsLegacy() {
   if (!state) return;
 
   const personalizeButton = document.getElementById('btn-personalizar-reparto');
-  const resetButton = document.getElementById('btn-restablecer-reparto');
+  const resetButtons = Array.from(document.querySelectorAll('[data-reparto-reset]'));
   const toggleButton = document.getElementById('btn-toggle-participantes');
   const recalcButton = document.getElementById('btn-recalcular');
   const recalcMobileButton = document.getElementById('btn-recalcular-mobile');
@@ -1292,8 +1329,8 @@ function bindRepartoEventsLegacy() {
     };
   }
 
-  if (resetButton) {
-    resetButton.onclick = () => {
+  if (resetButtons.length) {
+    const handleReset = () => {
       state.rows.forEach((row) => {
         resetRowAdjustments(row);
         row.open = false;
@@ -1301,6 +1338,10 @@ function bindRepartoEventsLegacy() {
       updateDraftRepartoState();
       renderRepartoUI();
     };
+
+    resetButtons.forEach((button) => {
+      button.onclick = handleReset;
+    });
   }
 
   if (toggleButton) {
@@ -1849,7 +1890,6 @@ function renderRepartoUI() {
   const regularList = document.getElementById('tabla-reparto');
   const footerNote = document.getElementById('reparto-footer-note');
   const totalDisplay = document.getElementById('reparto-total-display');
-  const resetButton = document.getElementById('btn-restablecer-reparto');
   const personalizeButton = document.getElementById('btn-personalizar-reparto');
   const recalcButton = document.getElementById('btn-recalcular');
   const continueButton = document.getElementById('go-to-step-4');
@@ -1956,10 +1996,7 @@ function renderRepartoUI() {
   regularNote.classList.add('hidden');
   regularList.innerHTML = '';
 
-  if (resetButton) {
-    resetButton.classList.toggle('hidden', !state.editorOpen || adjustmentCount === 0);
-    resetButton.textContent = 'Restablecer excepciones';
-  }
+  syncRepartoResetControls(state, adjustmentCount);
 
   personalizeButton.textContent = state.editorOpen ? 'Cerrar ajustes' : 'Cambiar reparto';
 
@@ -1994,7 +2031,7 @@ function bindRepartoEvents() {
   if (!state) return;
 
   const personalizeButton = document.getElementById('btn-personalizar-reparto');
-  const resetButton = document.getElementById('btn-restablecer-reparto');
+  const resetButtons = Array.from(document.querySelectorAll('[data-reparto-reset]'));
   const recalcButton = document.getElementById('btn-recalcular');
   const stepRoot = document.getElementById('step-reparto');
 
@@ -2009,8 +2046,8 @@ function bindRepartoEvents() {
     };
   }
 
-  if (resetButton) {
-    resetButton.onclick = () => {
+  if (resetButtons.length) {
+    const handleReset = () => {
       const hasSomethingToRestore = state.rows.some((row) => rowHasAdjustment(row) || rowWasAdjustedV2(row, state));
       if (hasSomethingToRestore) {
         clearResetUndoState(state);
@@ -2024,6 +2061,10 @@ function bindRepartoEvents() {
       updateDraftRepartoState();
       renderRepartoUI();
     };
+
+    resetButtons.forEach((button) => {
+      button.onclick = handleReset;
+    });
   }
 
   if (recalcButton) {

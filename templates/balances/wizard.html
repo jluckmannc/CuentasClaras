@@ -620,12 +620,30 @@
         <div
           id="reparto-ajustes-section"
           class="reparto-ajustes-shell hidden mt-5 rounded-2xl border border-neutral-light overflow-hidden">
-          <div class="reparto-ajustes-header flex items-center justify-between gap-3 border-b border-neutral-light bg-primary-light/50 px-4 py-3">
-            <div>
-              <h3 class="text-sm font-semibold text-primary-dark">Excepciones activas</h3>
+          <div class="reparto-ajustes-header flex items-start justify-between gap-3 border-b border-neutral-light bg-primary-light/50 px-4 py-3">
+            <div class="min-w-0">
+              <div class="reparto-ajustes-title-row flex items-center gap-2">
+                <h3 class="text-sm font-semibold text-primary-dark">Excepciones activas</h3>
+                <span id="reparto-ajustes-count" class="text-xs font-medium text-neutral-mid"></span>
+              </div>
+              <div id="reparto-ajustes-mobile-action" class="hidden mt-2">
+                <button
+                  type="button"
+                  id="btn-restablecer-reparto"
+                  data-reparto-reset="mobile"
+                  class="hidden inline-flex items-center justify-center rounded-full border border-neutral-light bg-white px-3.5 py-2 text-xs font-semibold text-primary-dark transition-all duration-200 hover:border-secondary/20 hover:bg-secondary/10">
+                  Volver al reparto autom&aacute;tico
+                </button>
+              </div>
               <p id="reparto-ajustes-help" class="hidden mt-1 text-xs text-neutral-mid"></p>
             </div>
-            <span id="reparto-ajustes-count" class="text-xs font-medium text-neutral-mid"></span>
+            <button
+              type="button"
+              id="btn-restablecer-reparto-desktop"
+              data-reparto-reset="desktop"
+              class="hidden inline-flex items-center justify-center rounded-full border border-neutral-light bg-white px-3.5 py-2 text-xs font-medium text-primary-dark transition-all duration-200 hover:border-secondary/20 hover:bg-secondary/10">
+              Restablecer excepciones
+            </button>
           </div>
           <div id="reparto-ajustes-list" class="divide-y divide-neutral-light"></div>
         </div>
@@ -657,12 +675,6 @@
           id="btn-personalizar-reparto"
           class="inline-flex items-center justify-center rounded-full border border-neutral-light px-4 py-2 text-sm font-medium text-primary-dark transition-all duration-200 hover:border-primary/20 hover:bg-primary-light">
           Cambiar reparto
-        </button>
-        <button
-          type="button"
-          id="btn-restablecer-reparto"
-          class="hidden inline-flex items-center justify-center rounded-full border border-neutral-light px-4 py-2 text-sm font-medium text-primary-dark transition-all duration-200 hover:border-secondary/20 hover:bg-secondary/10">
-          Restablecer excepciones
         </button>
       </div>
       <div id="reparto-primary-action" class="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -921,13 +933,7 @@
       grid-row: 1;
     }
 
-    body.reparto-mobile-active #btn-restablecer-reparto {
-      grid-column: 1 / -1;
-      grid-row: 2;
-    }
-
-    body.reparto-mobile-active #btn-personalizar-reparto,
-    body.reparto-mobile-active #btn-restablecer-reparto {
+    body.reparto-mobile-active #btn-personalizar-reparto {
       padding-left: 0.95rem;
       padding-right: 0.95rem;
       font-size: 0.95rem;
@@ -1030,7 +1036,22 @@
     }
 
     body.reparto-mobile-active .reparto-ajustes-header {
-      padding: 0.8rem 0.95rem;
+      padding: 0.8rem 0.95rem 0.75rem;
+    }
+
+    body.reparto-mobile-active .reparto-ajustes-title-row {
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    body.reparto-mobile-active #btn-restablecer-reparto-desktop {
+      display: none !important;
+    }
+
+    body.reparto-mobile-active #reparto-ajustes-mobile-action {
+      display: block !important;
+      margin-top: 0.55rem;
     }
 
     body.reparto-mobile-active .reparto-exception-item {
@@ -1052,6 +1073,19 @@
       margin-top: 0;
     }
 
+    body.reparto-mobile-active #btn-restablecer-reparto {
+      align-self: flex-start;
+      min-height: 2.05rem;
+      padding: 0.5rem 0.82rem;
+      font-size: 0.76rem;
+      line-height: 1.1;
+      white-space: nowrap;
+      border-color: rgba(10, 37, 64, 0.14);
+      background: rgba(255, 255, 255, 0.98);
+      color: #0a2540;
+      box-shadow: 0 4px 12px rgba(10, 37, 64, 0.06);
+    }
+
     body.reparto-mobile-active .reparto-floating-bar {
       bottom: calc(env(safe-area-inset-bottom) + 1rem);
     }
@@ -1066,6 +1100,12 @@
     body.reparto-mobile-active .reparto-floating-panel button {
       width: 100%;
       justify-content: center;
+    }
+  }
+
+  @media (min-width: 640px) {
+    #reparto-ajustes-mobile-action {
+      display: none !important;
     }
   }
 </style>
