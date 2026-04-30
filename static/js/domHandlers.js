@@ -1391,19 +1391,169 @@ function cargarPagadores() {
   syncPagadorComboboxTrigger(pagadorSelect);
 }
 
-function cargarBotonesParticipantes() {
-  const participantesGrid = document.getElementById('gasto-participantes-grid');
-  participantesGrid.innerHTML = '';
+function shouldOptimizeExpenseParticipantLayout() {
+  return window.innerWidth < 640;
+}
 
-  participantsList.forEach(participant => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'participant-btn px-3 py-1 rounded-full border text-xs bg-white text-primary-dark border-primary-dark hover:bg-primary-light focus:outline-none transition-all duration-300';
-    button.textContent = participant.nombre;
-    participantesGrid.appendChild(button);
+function getExpenseParticipantMeasureElement() {
+  let measureEl = document.getElementById('gasto-participant-chip-measure');
+  if (measureEl) return measureEl;
+
+  measureEl = document.createElement('span');
+  measureEl.id = 'gasto-participant-chip-measure';
+  measureEl.setAttribute('aria-hidden', 'true');
+  measureEl.style.position = 'absolute';
+  measureEl.style.visibility = 'hidden';
+  measureEl.style.pointerEvents = 'none';
+  measureEl.style.whiteSpace = 'nowrap';
+  measureEl.style.fontSize = '0.75rem';
+  measureEl.style.fontWeight = '500';
+  measureEl.style.lineHeight = '1';
+  measureEl.style.padding = '0.35rem 0.75rem';
+  measureEl.style.border = '1px solid transparent';
+  measureEl.style.boxSizing = 'border-box';
+  measureEl.style.fontFamily = 'Poppins, sans-serif';
+  document.body.appendChild(measureEl);
+  return measureEl;
+}
+
+function measureExpenseParticipantWidth(label) {
+  const safeLabel = String(label || '').trim();
+  if (!safeLabel) return 0;
+
+  const measureEl = getExpenseParticipantMeasureElement();
+  measureEl.textContent = safeLabel;
+  return Math.ceil(measureEl.getBoundingClientRect().width);
+}
+
+function getOptimizedExpenseParticipantNames(names, containerWidth) {
+  if (!shouldOptimizeExpenseParticipantLayout() || names.length <= 2 || !Number.isFinite(containerWidth) || containerWidth <= 0) {
+    return names;
+  }
+
+  const gap = 8;
+  const items = names.map((name, index) => ({
+    name,
+    index,
+    width: measureExpenseParticipantWidth(name)
+  }));
+  const sortedItems = [...items].sort((a, b) => b.width - a.width || a.index - b.index);
+  const packedRows = [];
+
+  sortedItems.forEach((item) => {
+    let bestRow = null;
+    let smallestRemainingWidth = Infinity;
+
+    packedRows.forEach((candidate) => {
+      const projectedWidth = candidate.usedWidth + (candidate.items.length ? gap : 0) + item.width;
+      const remainingWidth = containerWidth - projectedWidth;
+
+      if (remainingWidth >= 0 && remainingWidth < smallestRemainingWidth) {
+        bestRow = candidate;
+        smallestRemainingWidth = remainingWidth;
+      }
+    });
+
+    if (!bestRow) {
+      packedRows.push({
+        items: [item],
+        usedWidth: item.width
+      });
+      return;
+    }
+
+    bestRow.usedWidth += (bestRow.items.length ? gap : 0) + item.width;
+    bestRow.items.push(item);
   });
 
-  setupParticipantToggle('#gasto-participantes-grid', '#toggle-all', '#toggle-icon');
+  return packedRows.flatMap((packedRow) => packedRow.items.map((item) => item.name));
+}
+
+function syncParticipantToggleIcon(buttonGroupSelector, toggleButtonSelector, toggleIconSelector = null) {
+  const toggleAllBtn = toggleButtonSelector ? document.querySelector(toggleButtonSelector) : null;
+  const toggleIcon = toggleIconSelector ? document.querySelector(toggleIconSelector) : null;
+  if (!toggleAllBtn || !toggleIcon) return;
+
+  const participantButtons = document.querySelectorAll(`${buttonGroupSelector} .participant-btn`);
+  const allSelected = participantButtons.length > 0 && Array.from(participantButtons).every((btn) => btn.classList.contains('bg-secondary'));
+  toggleIcon.src = allSelected
+    ? toggleAllBtn.dataset.uncheckSrc
+    : toggleAllBtn.dataset.checkSrc;
+}
+
+function createExpenseParticipantButton(name, isSelected = false) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'participant-btn px-3 py-1 rounded-full border text-xs border-primary-dark focus:outline-none transition-all duration-300';
+  button.textContent = name;
+  setParticipantButtonState(button, isSelected);
+  return button;
+}
+
+function renderExpenseParticipantButtons({
+  container,
+  participantNames,
+  selectedNames = [],
+  toggleButtonSelector = null,
+  toggleIconSelector = null
+}) {
+  if (!container) return;
+
+  const selectedSet = new Set(Array.from(selectedNames).map((name) => String(name).trim()));
+  const orderedNames = getOptimizedExpenseParticipantNames(
+    participantNames,
+    container.clientWidth || container.parentElement?.clientWidth || 0
+  );
+
+  container.innerHTML = '';
+
+  orderedNames.forEach((name) => {
+    const button = createExpenseParticipantButton(name, selectedSet.has(name));
+    button.onclick = () => {
+      const isSelected = button.classList.contains('bg-secondary');
+      setParticipantButtonState(button, !isSelected);
+      if (toggleButtonSelector && toggleIconSelector) {
+        syncParticipantToggleIcon(`#${container.id}`, toggleButtonSelector, toggleIconSelector);
+      }
+    };
+    container.appendChild(button);
+  });
+
+  if (toggleButtonSelector) {
+    const toggleAllBtn = document.querySelector(toggleButtonSelector);
+    if (toggleAllBtn) {
+      toggleAllBtn.onclick = () => {
+        const participantButtons = container.querySelectorAll('.participant-btn');
+        const allSelected = participantButtons.length > 0 && Array.from(participantButtons).every((btn) => btn.classList.contains('bg-secondary'));
+        participantButtons.forEach((btn) => setParticipantButtonState(btn, !allSelected));
+        if (toggleIconSelector) {
+          syncParticipantToggleIcon(`#${container.id}`, toggleButtonSelector, toggleIconSelector);
+        }
+      };
+    }
+  }
+
+  if (toggleButtonSelector && toggleIconSelector) {
+    syncParticipantToggleIcon(`#${container.id}`, toggleButtonSelector, toggleIconSelector);
+  }
+}
+
+function getSelectedParticipantNamesFromGrid(gridSelector) {
+  return Array.from(document.querySelectorAll(`${gridSelector} .participant-btn.bg-secondary`))
+    .map((button) => button.textContent.trim());
+}
+
+function cargarBotonesParticipantes() {
+  const participantesGrid = document.getElementById('gasto-participantes-grid');
+  if (!participantesGrid) return;
+
+  renderExpenseParticipantButtons({
+    container: participantesGrid,
+    participantNames: participantsList.map((participant) => participant.nombre),
+    selectedNames: getSelectedParticipantNamesFromGrid('#gasto-participantes-grid'),
+    toggleButtonSelector: '#toggle-all',
+    toggleIconSelector: '#toggle-icon'
+  });
 }
 
 export function crearGastoCard(nombreGasto, monto, pagador, participantesSeleccionados, index, tipEnabled = false, tipPercentage = 10) {
@@ -1481,17 +1631,7 @@ function limpiarFormularioGasto() {
     placeholderText: getPagadorPlaceholderText()
   });
   closePagadorCombobox(getPagadorComboboxConfig('gasto-pagador-select'));
-
-  document.querySelectorAll('.participant-btn').forEach(btn => {
-    btn.classList.remove('bg-secondary', 'text-white');
-    btn.classList.add('bg-white', 'text-primary-dark', 'border-primary-dark', 'hover:bg-primary-light');
-  });
-
-  const toggleIcon = document.querySelector('#toggle-icon');
-  const toggleBtn = document.querySelector('#toggle-all');
-  if (toggleIcon && toggleBtn) {
-    toggleIcon.src = toggleBtn.dataset.checkSrc;
-  }
+  cargarBotonesParticipantes();
 
   resetTipPanel(createTipConfig);
 }
@@ -1505,7 +1645,7 @@ function handleAddGasto() {
   const { tipEnabled, tipPercentage } = getCurrentTipData(createTipConfig);
 
   const participantesSeleccionados = Array.from(
-    document.querySelectorAll('.participant-btn.bg-secondary')
+    document.querySelectorAll('#gasto-participantes-grid .participant-btn.bg-secondary')
   ).map(btn => btn.textContent.trim());
 
   if (!nombreGasto || pagador === '' || pagadorSelect.selectedIndex === 0 || participantesSeleccionados.length === 0) {
@@ -1566,6 +1706,23 @@ export function initializeGastosHandlers() {
     window.__ccPagadorPlaceholderResizeAttached = true;
   }
 
+  if (!window.__ccExpenseParticipantsResizeAttached) {
+    window.addEventListener('resize', () => {
+      cargarBotonesParticipantes();
+
+      const editModal = document.getElementById('editModal');
+      const editGrid = document.getElementById('gastoParticipantesGridEdit');
+      if (editModal && editGrid && !editModal.classList.contains('hidden')) {
+        renderExpenseParticipantButtons({
+          container: editGrid,
+          participantNames: participantsList.map((participant) => participant.nombre),
+          selectedNames: getSelectedParticipantNamesFromGrid('#gastoParticipantesGridEdit')
+        });
+      }
+    });
+    window.__ccExpenseParticipantsResizeAttached = true;
+  }
+
   if (!addGastoButton.dataset.listenerAttached) {
     addGastoButton.addEventListener('click', handleAddGasto);
     addGastoButton.dataset.listenerAttached = 'true';
@@ -1597,35 +1754,15 @@ export function openModal(index) {
   syncPagadorComboboxTrigger(document.getElementById('gastoPagadorEdit'));
   closePagadorCombobox(getPagadorComboboxConfig('gastoPagadorEdit'));
 
-  const grid = document.getElementById('gastoParticipantesGridEdit');
-  grid.innerHTML = '';
-
-  participantsList.forEach(p => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'participant-btn px-3 py-1 rounded-full border text-xs border-primary-dark transition-all duration-300';
-    btn.textContent = p.nombre;
-
-    if (gasto.participants.includes(p.nombre)) {
-      btn.classList.add('bg-secondary', 'text-white');
-    } else {
-      btn.classList.add('bg-white', 'text-primary-dark', 'hover:bg-primary-light');
-    }
-
-    btn.addEventListener('click', () => {
-      const isSelected = btn.classList.contains('bg-secondary');
-      btn.classList.toggle('bg-secondary', !isSelected);
-      btn.classList.toggle('text-white', !isSelected);
-      btn.classList.toggle('bg-white', isSelected);
-      btn.classList.toggle('text-primary-dark', isSelected);
-      btn.classList.toggle('hover:bg-primary-light', isSelected);
-    });
-
-    grid.appendChild(btn);
-  });
-
   document.getElementById('editForm').dataset.index = index;
   document.getElementById('editModal').classList.remove('hidden');
+
+  const grid = document.getElementById('gastoParticipantesGridEdit');
+  renderExpenseParticipantButtons({
+    container: grid,
+    participantNames: participantsList.map((participant) => participant.nombre),
+    selectedNames: gasto.participants
+  });
 
   setTipPanelState(editTipConfig, {
     enabled: gasto.tip_enabled ?? false,
