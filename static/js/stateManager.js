@@ -14,16 +14,16 @@ const DEFAULT_WIZARD_DEMO_SCENARIO = 'grupo-grande';
 const DEMO_SCENARIOS = {
   'grupo-grande': {
     participants: [
-      { id: 1, nombre: 'Camila' },
+      { id: 1, nombre: 'Camila Soto' },
       { id: 2, nombre: 'Esteban' },
-      { id: 3, nombre: 'Rocío' },
+      { id: 3, nombre: 'Rocío Fernández' },
       { id: 4, nombre: 'Damián' },
-      { id: 5, nombre: 'Martina' },
+      { id: 5, nombre: 'Martina del Solar' },
       { id: 6, nombre: 'Lucas' },
       { id: 7, nombre: 'Bastián' },
       { id: 8, nombre: 'Paula' },
-      { id: 9, nombre: 'Tomás' },
-      { id: 10, nombre: 'Ignacia' },
+      { id: 9, nombre: 'Tomás Lagos' },
+      { id: 10, nombre: 'Ignacia Rojas' },
       { id: 11, nombre: 'Felipe' }
     ],
     expenses: [
@@ -32,8 +32,8 @@ const DEMO_SCENARIOS = {
         expense_amount: 8420,
         tip_enabled: false,
         tip_percentage: 10,
-        payer: 'Camila',
-        participants: ['Camila', 'Esteban', 'Rocío']
+        payer: 'Camila Soto',
+        participants: ['Camila Soto', 'Esteban', 'Rocío Fernández']
       },
       {
         expense_name: 'Arriendo de cabaña',
@@ -41,15 +41,15 @@ const DEMO_SCENARIOS = {
         tip_enabled: false,
         tip_percentage: 10,
         payer: 'Lucas',
-        participants: ['Martina', 'Lucas', 'Bastián', 'Paula']
+        participants: ['Martina del Solar', 'Lucas', 'Bastián', 'Paula']
       },
       {
         expense_name: 'Tour guiado',
         expense_amount: 19800,
         tip_enabled: false,
         tip_percentage: 10,
-        payer: 'Tomás',
-        participants: ['Tomás', 'Ignacia', 'Felipe', 'Rocío', 'Damián']
+        payer: 'Tomás Lagos',
+        participants: ['Tomás Lagos', 'Ignacia Rojas', 'Felipe', 'Rocío Fernández', 'Damián']
       }
     ]
   },

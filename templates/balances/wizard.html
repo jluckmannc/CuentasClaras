@@ -2,13 +2,13 @@
   {% load static %}
 
   {% block content %}
-  <div class="flex flex-col items-center justify-start min-h-screen px-4 pt-8 md:px-6 md:pt-12 bg-primary-light">
+  <div id="wizard-shell" class="flex flex-col items-center justify-start min-h-screen px-4 pt-8 md:px-6 md:pt-12 bg-primary-light">
 
     <!-- Logo -->
-    <img src="{% static 'img/logo.png' %}" alt="Logo Cuentas Claras" class="h-16 md:h-20 mb-6">
+    <img id="wizard-logo" src="{% static 'img/logo.png' %}" alt="Logo Cuentas Claras" class="h-16 md:h-20 mb-6">
 
     <!-- Flujo de pasos -->
-    <div class="flex items-center w-full mb-8 md:mb-10 max-w-md mx-auto gap-x-2 md:gap-x-4">
+    <div id="wizard-progress" class="flex items-center w-full mb-8 md:mb-10 max-w-md mx-auto gap-x-2 md:gap-x-4">
       <!-- Paso 1 -->
       <div class="wizard-step flex flex-col items-center shrink-0 w-16">
         <div id="wizard-1" class="w-6 h-6 rounded-full bg-primary-dark flex items-center justify-center text-white text-sm">1</div>
@@ -585,70 +585,73 @@
     </div>
     <!-- Paso 3 ? Reparto -->
 <div id="step-reparto"
+  data-step-shell="reparto"
   class="hidden flex flex-col w-full max-w-[42rem] lg:max-w-[46rem] mx-auto px-4 pb-16 md:px-6 md:pb-24 bg-primary-light min-h-screen">
   <button
     id="volver-gastos-from-reparto"
-    class="flex items-center text-primary-dark text-sm mt-4 mb-5 hover:underline">
+    class="reparto-back-link flex items-center text-primary-dark text-sm mt-4 mb-5 hover:underline">
     <span class="mr-2">&larr;</span> Volver a Gastos
   </button>
-  <div class="mb-10 flex flex-col w-full bg-white p-6 sm:p-8 rounded-2xl shadow-lg">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-      <div class="max-w-2xl">
-        <h2 class="text-2xl font-title text-primary-dark">Reparto</h2>
-        <p id="reparto-summary-note" class="mt-2 text-sm leading-relaxed text-neutral-mid"></p>
+  <div class="reparto-main-card mb-10 flex flex-col w-full bg-white p-6 sm:p-8 rounded-2xl shadow-lg">
+    <div class="reparto-card-content">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div class="max-w-2xl">
+          <h2 class="text-2xl font-title text-primary-dark">Reparto</h2>
+          <p id="reparto-summary-note" class="mt-2 text-sm leading-relaxed text-neutral-mid"></p>
+        </div>
+        <span
+          id="reparto-status-chip"
+          class="reparto-status-chip inline-flex items-center rounded-full bg-primary-light px-3 py-1 text-xs font-semibold text-primary-dark">
+          Autom&aacute;tico
+        </span>
       </div>
-      <span
-        id="reparto-status-chip"
-        class="inline-flex items-center rounded-full bg-primary-light px-3 py-1 text-xs font-semibold text-primary-dark">
-        Autom&aacute;tico
-      </span>
-    </div>
-    <div id="reparto-summary-pills" class="mt-5 flex flex-wrap gap-2"></div>
-    <div
-      id="reparto-dirty-banner"
-      class="hidden mt-5 rounded-2xl border border-secondary/20 bg-secondary/10 px-4 py-3 text-sm text-primary-dark">
-    </div>
-    <div id="reparto-editor-shell" class="hidden mt-6 border-t border-neutral-light pt-5">
-      <div class="rounded-2xl border border-neutral-light bg-primary-light/30 p-4 sm:p-5">
-        <div id="reparto-access-list" class="flex flex-wrap gap-2"></div>
-      </div>
-
-      <div id="reparto-focus-card" class="mt-5"></div>
-
+      <div id="reparto-summary-pills" class="reparto-summary-pills mt-5 flex flex-wrap gap-2"></div>
       <div
-        id="reparto-ajustes-section"
-        class="hidden mt-5 rounded-2xl border border-neutral-light overflow-hidden">
-        <div class="flex items-center justify-between gap-3 border-b border-neutral-light bg-primary-light/50 px-4 py-3">
-          <div>
-            <h3 class="text-sm font-semibold text-primary-dark">Excepciones activas</h3>
-            <p id="reparto-ajustes-help" class="hidden mt-1 text-xs text-neutral-mid"></p>
-          </div>
-          <span id="reparto-ajustes-count" class="text-xs font-medium text-neutral-mid"></span>
-        </div>
-        <div id="reparto-ajustes-list" class="divide-y divide-neutral-light"></div>
+        id="reparto-dirty-banner"
+        class="hidden mt-5 rounded-2xl border border-secondary/20 bg-secondary/10 px-4 py-3 text-sm text-primary-dark">
       </div>
+      <div id="reparto-editor-shell" class="reparto-editor-shell hidden mt-6 border-t border-neutral-light pt-5">
+        <div class="reparto-access-shell rounded-2xl border border-neutral-light bg-primary-light/30 p-4 sm:p-5">
+          <div id="reparto-access-list" class="reparto-access-list flex flex-wrap gap-2"></div>
+        </div>
 
-      <div id="reparto-rest-shell" class="mt-5 rounded-2xl border border-neutral-light overflow-hidden">
-        <div class="flex items-center justify-between gap-3 border-b border-neutral-light bg-white px-4 py-3">
-          <div>
-            <h3 id="reparto-regular-title" class="text-sm font-semibold text-primary-dark">Resto del grupo</h3>
-            <p id="reparto-regular-note" class="hidden mt-1 text-xs text-neutral-mid"></p>
+        <div id="reparto-focus-card" class="mt-5"></div>
+
+        <div
+          id="reparto-ajustes-section"
+          class="reparto-ajustes-shell hidden mt-5 rounded-2xl border border-neutral-light overflow-hidden">
+          <div class="reparto-ajustes-header flex items-center justify-between gap-3 border-b border-neutral-light bg-primary-light/50 px-4 py-3">
+            <div>
+              <h3 class="text-sm font-semibold text-primary-dark">Excepciones activas</h3>
+              <p id="reparto-ajustes-help" class="hidden mt-1 text-xs text-neutral-mid"></p>
+            </div>
+            <span id="reparto-ajustes-count" class="text-xs font-medium text-neutral-mid"></span>
+          </div>
+          <div id="reparto-ajustes-list" class="divide-y divide-neutral-light"></div>
+        </div>
+
+        <div id="reparto-rest-shell" class="mt-5 rounded-2xl border border-neutral-light overflow-hidden">
+          <div class="flex items-center justify-between gap-3 border-b border-neutral-light bg-white px-4 py-3">
+            <div>
+              <h3 id="reparto-regular-title" class="text-sm font-semibold text-primary-dark">Resto del grupo</h3>
+              <p id="reparto-regular-note" class="hidden mt-1 text-xs text-neutral-mid"></p>
+            </div>
+          </div>
+          <div id="tabla-reparto" class="divide-y divide-neutral-light"></div>
+        </div>
+      </div>
+      <div class="reparto-total-shell mt-6 border-t border-neutral-light pt-4">
+        <div class="flex items-center justify-between gap-4">
+          <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-mid">Total</p>
+          <div class="text-right">
+            <p id="reparto-total-display" class="text-lg font-semibold text-primary-dark whitespace-nowrap"></p>
+            <p id="reparto-footer-note" class="hidden mt-1 text-xs text-neutral-mid"></p>
           </div>
         </div>
-        <div id="tabla-reparto" class="divide-y divide-neutral-light"></div>
       </div>
     </div>
-    <div class="mt-6 border-t border-neutral-light pt-4">
-      <div class="flex items-center justify-between gap-4">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-mid">Total</p>
-        <div class="text-right">
-          <p id="reparto-total-display" class="text-lg font-semibold text-primary-dark whitespace-nowrap"></p>
-          <p id="reparto-footer-note" class="hidden mt-1 text-xs text-neutral-mid"></p>
-        </div>
-      </div>
-    </div>
-    <div class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+    <div id="reparto-footer-actions" class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div id="reparto-secondary-actions" class="flex flex-col gap-2 sm:flex-row sm:items-center">
         <button
           type="button"
           id="btn-personalizar-reparto"
@@ -662,7 +665,7 @@
           Restablecer excepciones
         </button>
       </div>
-      <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div id="reparto-primary-action" class="flex flex-col gap-2 sm:flex-row sm:items-center">
         <button
           id="go-to-step-4"
           class="rounded-lg bg-secondary px-6 py-2.5 text-sm font-bold text-white transition-all duration-300 hover:bg-secondary-hover hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:bg-neutral-light disabled:text-neutral-mid disabled:hover:scale-100">
@@ -672,8 +675,8 @@
     </div>
     <div class="h-2 sm:hidden"></div>
   </div>
-  <div id="reparto-floating-bar" class="pointer-events-none fixed inset-x-4 bottom-6 z-50 hidden justify-center sm:inset-x-auto sm:right-8">
-    <div id="reparto-floating-panel" class="pointer-events-auto flex w-full max-w-sm items-center justify-between gap-3 rounded-2xl border border-neutral-light bg-white px-4 py-3 text-sm text-primary-dark shadow-[0_20px_40px_rgba(10,37,64,0.14)] sm:min-w-[320px]">
+  <div id="reparto-floating-bar" class="reparto-floating-bar pointer-events-none fixed inset-x-4 bottom-6 z-50 hidden justify-center sm:inset-x-auto sm:right-8">
+    <div id="reparto-floating-panel" class="reparto-floating-panel pointer-events-auto flex w-full max-w-sm items-center justify-between gap-3 rounded-2xl border border-neutral-light bg-white px-4 py-3 text-sm text-primary-dark shadow-[0_20px_40px_rgba(10,37,64,0.14)] sm:min-w-[320px]">
       <div class="min-w-0">
         <p id="reparto-floating-count" class="font-semibold text-primary-dark">1 cambio pendiente</p>
         <p id="reparto-floating-note" class="mt-0.5 text-xs text-neutral-mid">Confírmalo antes de continuar.</p>
@@ -800,6 +803,270 @@
   }
 
   .recalc-pill.recalc-ping { animation: pillPulse 1.1s ease-in-out 1; }
+
+  @media (max-width: 639px) {
+    body.reparto-mobile-active #wizard-shell {
+      padding-top: 1.25rem;
+    }
+
+    body.reparto-mobile-active #wizard-logo {
+      height: 3.25rem;
+      margin-bottom: 0.875rem;
+    }
+
+    body.reparto-mobile-active #wizard-progress {
+      margin-bottom: 1.125rem;
+    }
+
+    body.reparto-mobile-active #step-reparto {
+      min-height: auto;
+      padding-bottom: calc(env(safe-area-inset-bottom) + 7.5rem);
+    }
+
+    body.reparto-mobile-active .reparto-back-link {
+      margin-top: 0.25rem;
+      margin-bottom: 0.875rem;
+      font-size: 0.95rem;
+    }
+
+    body.reparto-mobile-active .reparto-main-card {
+      margin-bottom: 1.5rem;
+      padding: 0;
+      background: transparent;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    body.reparto-mobile-active .reparto-card-content {
+      padding: 1.75rem 1.25rem 1.5rem;
+      border-radius: 1.5rem;
+      background: #ffffff;
+      box-shadow: 0 18px 36px rgba(10, 37, 64, 0.12);
+    }
+
+    body.reparto-mobile-active .reparto-status-chip {
+      display: inline-flex !important;
+      flex: 0 0 auto;
+      align-self: flex-start;
+      width: auto;
+      max-width: 100%;
+      border: 1px solid rgba(10, 37, 64, 0.08);
+      box-shadow: 0 6px 18px rgba(10, 37, 64, 0.06);
+    }
+
+    body.reparto-mobile-active .reparto-status-chip.hidden {
+      display: none !important;
+    }
+
+    body.reparto-mobile-active .reparto-summary-pills {
+      margin-top: 1rem;
+      gap: 0.5rem;
+    }
+
+    body.reparto-mobile-active .reparto-summary-pills span {
+      padding: 0.35rem 0.85rem;
+    }
+
+    body.reparto-mobile-active .reparto-editor-shell {
+      margin-top: 1rem;
+      padding-top: 0.875rem;
+    }
+
+    body.reparto-mobile-active .reparto-access-shell {
+      padding: 0.75rem;
+      border-radius: 1.125rem;
+    }
+
+    body.reparto-mobile-active .reparto-access-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    body.reparto-mobile-active .reparto-total-shell {
+      margin-top: 1rem;
+      padding-top: 1rem;
+    }
+
+    body.reparto-mobile-active #reparto-footer-actions {
+      margin-top: 0.875rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+      align-items: stretch;
+      gap: 0.625rem;
+    }
+
+    body.reparto-mobile-active #reparto-secondary-actions {
+      display: contents;
+    }
+
+    body.reparto-mobile-active #reparto-primary-action {
+      display: contents;
+    }
+
+    body.reparto-mobile-active #reparto-secondary-actions button,
+    body.reparto-mobile-active #reparto-primary-action button {
+      width: 100%;
+      min-height: 3rem;
+    }
+
+    body.reparto-mobile-active #btn-personalizar-reparto {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    body.reparto-mobile-active #go-to-step-4 {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    body.reparto-mobile-active #btn-restablecer-reparto {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+
+    body.reparto-mobile-active #btn-personalizar-reparto,
+    body.reparto-mobile-active #btn-restablecer-reparto {
+      padding-left: 0.95rem;
+      padding-right: 0.95rem;
+      font-size: 0.95rem;
+      background: #ffffff;
+      border-color: rgba(224, 224, 224, 0.9);
+      color: #0a2540;
+    }
+
+    body.reparto-mobile-active #btn-personalizar-reparto {
+      white-space: nowrap;
+      line-height: 1.1;
+      font-size: 0.92rem;
+    }
+
+    body.reparto-mobile-active #go-to-step-4 {
+      min-height: 100%;
+      font-size: 1rem;
+      border-radius: 1rem;
+    }
+
+    body.reparto-mobile-active .reparto-access-chip {
+      display: inline-flex;
+      width: auto;
+      min-width: auto;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.75rem;
+      line-height: 1;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    body.reparto-mobile-active .reparto-empty-focus {
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      padding: 1rem 0.95rem;
+      border-radius: 1.125rem;
+      font-size: 0.95rem;
+      line-height: 1.4;
+    }
+
+    body.reparto-mobile-active #reparto-focus-card {
+      margin-top: 0.875rem;
+    }
+
+    body.reparto-mobile-active .reparto-focus-card-shell {
+      padding: 1.125rem 0.95rem;
+    }
+
+    body.reparto-mobile-active .reparto-focus-header {
+      gap: 0.5rem;
+    }
+
+    body.reparto-mobile-active .reparto-focus-summary {
+      margin-top: 0.55rem;
+      font-size: 0.92rem;
+    }
+
+    body.reparto-mobile-active .reparto-focus-controls {
+      margin-top: 0.875rem;
+      gap: 0.75rem;
+    }
+
+    body.reparto-mobile-active .reparto-weight-chip,
+    body.reparto-mobile-active .reparto-custom-weight-button {
+      padding: 0.5rem 0.85rem;
+      font-size: 0.88rem;
+    }
+
+    body.reparto-mobile-active .reparto-custom-weight-wrap {
+      margin-top: 0.75rem;
+      gap: 0.5rem;
+    }
+
+    body.reparto-mobile-active .reparto-custom-weight-input,
+    body.reparto-mobile-active .reparto-limit-input {
+      margin-top: 0.75rem;
+    }
+
+    body.reparto-mobile-active .reparto-focus-note {
+      margin-top: 0.5rem;
+    }
+
+    body.reparto-mobile-active .reparto-focus-reset-desktop {
+      display: none;
+    }
+
+    body.reparto-mobile-active .reparto-focus-reset-wrap {
+      display: block;
+      margin-top: 0.875rem;
+    }
+
+    body.reparto-mobile-active .reparto-focus-reset {
+      width: 100%;
+      padding: 0.65rem 0.95rem;
+    }
+
+    body.reparto-mobile-active .reparto-ajustes-shell {
+      margin-top: 0.875rem;
+    }
+
+    body.reparto-mobile-active .reparto-ajustes-header {
+      padding: 0.8rem 0.95rem;
+    }
+
+    body.reparto-mobile-active .reparto-exception-item {
+      padding: 0.8rem 0.95rem;
+    }
+
+    body.reparto-mobile-active .reparto-exception-row {
+      gap: 0.75rem;
+    }
+
+    body.reparto-mobile-active .reparto-exception-side {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.5rem;
+    }
+
+    body.reparto-mobile-active .reparto-exception-edit {
+      margin-top: 0;
+    }
+
+    body.reparto-mobile-active .reparto-floating-bar {
+      bottom: calc(env(safe-area-inset-bottom) + 1rem);
+    }
+
+    body.reparto-mobile-active .reparto-floating-panel {
+      flex-wrap: wrap;
+      align-items: flex-start;
+      border-radius: 1.25rem;
+      padding: 0.875rem 1rem;
+    }
+
+    body.reparto-mobile-active .reparto-floating-panel button {
+      width: 100%;
+      justify-content: center;
+    }
+  }
 </style>
 
 

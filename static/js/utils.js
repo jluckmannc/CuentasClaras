@@ -9,16 +9,16 @@ import { enviarDatosAGestionar, renderResultados } from './resultRenderer.js';
 const REPARTO_COLLAPSE_THRESHOLD = 8;
 const REPARTO_PRESET_WEIGHTS = [0.5, 1, 2];
 const REPARTO_FALLBACK_PARTICIPANTS = [
-  'Camila',
+  'Camila Soto',
   'Esteban',
-  'Roc\u00edo',
+  'Roc\u00edo Fern\u00e1ndez',
   'Dami\u00e1n',
-  'Martina',
+  'Martina del Solar',
   'Lucas',
   'Basti\u00e1n',
   'Paula',
-  'Tom\u00e1s',
-  'Ignacia',
+  'Tom\u00e1s Lagos',
+  'Ignacia Rojas',
   'Felipe'
 ];
 const REPARTO_FALLBACK_EXPENSES = [
@@ -27,21 +27,21 @@ const REPARTO_FALLBACK_EXPENSES = [
     expense_amount: 8420,
     tip_enabled: false,
     tip_percentage: 10,
-    participants: ['Camila', 'Esteban', 'Roc\u00edo']
+    participants: ['Camila Soto', 'Esteban', 'Roc\u00edo Fern\u00e1ndez']
   },
   {
     expense_name: 'Arriendo de caba\u00f1a',
     expense_amount: 48450,
     tip_enabled: false,
     tip_percentage: 10,
-    participants: ['Martina', 'Lucas', 'Basti\u00e1n', 'Paula']
+    participants: ['Martina del Solar', 'Lucas', 'Basti\u00e1n', 'Paula']
   },
   {
     expense_name: 'Tour guiado',
     expense_amount: 19800,
     tip_enabled: false,
     tip_percentage: 10,
-    participants: ['Tom\u00e1s', 'Ignacia', 'Felipe', 'Roc\u00edo', 'Dami\u00e1n']
+    participants: ['Tom\u00e1s Lagos', 'Ignacia Rojas', 'Felipe', 'Roc\u00edo Fern\u00e1ndez', 'Dami\u00e1n']
   }
 ];
 
@@ -63,6 +63,9 @@ export function renderizarSeccionActual() {
   const paso2 = document.getElementById('step-gastos');
   const paso3 = document.getElementById('step-reparto');
   const paso4 = document.getElementById('step-resultados');
+  const isPasoReparto = getPasoActual() === 3;
+
+  document.body?.classList.toggle('reparto-mobile-active', isPasoReparto);
 
   if (getPasoActual() === 1) {
     paso1?.classList.remove('hidden');
@@ -979,7 +982,7 @@ function getWeightChipMarkup(row, value) {
       data-reparto-action="set-weight"
       data-row-id="${escapeHtml(row.id)}"
       data-weight="${value}"
-      class="rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-200 ${
+      class="reparto-weight-chip rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-200 ${
         isActive
           ? 'border-primary-dark bg-primary-dark text-white'
           : 'border-neutral-light bg-white text-primary-dark hover:border-primary/25 hover:bg-primary-light'
@@ -994,12 +997,12 @@ function getCustomWeightMarkup(row) {
   const customValue = isCustom ? row.customWeightInput : '';
 
   return `
-    <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+    <div class="reparto-custom-weight-wrap mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
       <button
         type="button"
         data-reparto-action="activate-custom-weight"
         data-row-id="${escapeHtml(row.id)}"
-        class="rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-200 ${
+        class="reparto-custom-weight-button rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-200 ${
           isCustom
             ? 'border-secondary/40 bg-secondary/10 text-primary-dark'
             : 'border-neutral-light bg-white text-primary-dark hover:border-secondary/30 hover:bg-secondary/10'
@@ -1013,7 +1016,7 @@ function getCustomWeightMarkup(row) {
         data-reparto-action="custom-weight-input"
         value="${escapeHtml(customValue)}"
         placeholder="Ej. 1,25"
-        class="w-full rounded-xl border border-neutral-light px-3 py-2 text-sm text-primary-dark transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-dark sm:max-w-[150px]"
+        class="reparto-custom-weight-input w-full rounded-xl border border-neutral-light px-3 py-2 text-sm text-primary-dark transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-dark sm:max-w-[150px]"
       >
     </div>
   `;
@@ -1171,7 +1174,7 @@ function renderRepartoUILegacy() {
   summaryNote.classList.remove('hidden');
 
   statusChip.className =
-    'inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ' +
+    'reparto-status-chip inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ' +
     (state.invalidReason || state.dirty
       ? 'bg-secondary/10 text-primary-dark'
       : 'bg-primary-light text-primary-dark');
@@ -1508,7 +1511,7 @@ function getAccessChipMarkupV2(row, isActive = false) {
       type="button"
       data-reparto-action="focus-row"
       data-row-id="${escapeHtml(row.id)}"
-      class="rounded-full border px-3 py-2 text-sm font-medium transition-all duration-200 ${
+      class="reparto-access-chip rounded-full border px-3 py-2 text-sm font-medium transition-all duration-200 ${
         isActive
           ? 'border-primary-dark bg-primary-dark text-white'
           : 'border-neutral-light bg-white text-primary-dark hover:border-primary/20 hover:bg-primary-light'
@@ -1540,7 +1543,7 @@ function getAppliedSummaryV2(row, state) {
 function getFocusCardMarkupV2(row, state) {
   if (!row) {
     return `
-      <div class="rounded-2xl border border-dashed border-neutral-light bg-white px-5 py-7 text-sm text-neutral-mid">
+      <div class="reparto-empty-focus rounded-2xl border border-dashed border-neutral-light bg-white px-5 py-7 text-sm text-neutral-mid">
         Selecciona a alguien para ajustar su reparto.
       </div>
     `;
@@ -1553,8 +1556,8 @@ function getFocusCardMarkupV2(row, state) {
   const activeMode = getActiveExceptionMode(row);
 
   return `
-    <section class="rounded-2xl border border-neutral-light ${pending ? 'bg-secondary/10' : 'bg-white'} p-5 shadow-sm transition-all duration-200">
-      <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <section class="reparto-focus-card-shell rounded-2xl border border-neutral-light ${pending ? 'bg-secondary/10' : 'bg-white'} p-5 shadow-sm transition-all duration-200">
+      <div class="reparto-focus-header flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
             <p class="text-lg font-semibold text-primary-dark">Ajustando a ${escapeHtml(row.name)}</p>
@@ -1565,7 +1568,7 @@ function getFocusCardMarkupV2(row, state) {
             }
           </div>
           <p class="mt-2 text-sm text-neutral-mid">Actualmente figura con ${formatCurrency(row.estimatedAmount)}</p>
-          ${summary ? `<p class="mt-3 text-sm font-medium text-primary-dark">${escapeHtml(summary)}</p>` : ''}
+          ${summary ? `<p class="reparto-focus-summary mt-3 text-sm font-medium text-primary-dark">${escapeHtml(summary)}</p>` : ''}
         </div>
         ${
           rowHasAdjustment(row) || rowWasAdjustedV2(row, state)
@@ -1574,15 +1577,15 @@ function getFocusCardMarkupV2(row, state) {
                 type="button"
                 data-reparto-action="reset-row"
                 data-row-id="${escapeHtml(row.id)}"
-                class="inline-flex items-center justify-center rounded-full border border-neutral-light px-3 py-2 text-xs font-medium text-primary-dark transition-all duration-200 hover:border-secondary/30 hover:bg-secondary/10 hover:text-secondary">
+                class="reparto-focus-reset-desktop inline-flex items-center justify-center rounded-full border border-neutral-light px-3 py-2 text-xs font-medium text-primary-dark transition-all duration-200 hover:border-secondary/30 hover:bg-secondary/10 hover:text-secondary">
                 Quitar ajuste
               </button>
             `
             : ''
         }
       </div>
-      <div class="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
-        <div>
+      <div class="reparto-focus-controls mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
+        <div class="reparto-focus-control-group">
           <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-mid">Peso</p>
           <div class="mt-3 flex flex-wrap gap-2">
             ${REPARTO_PRESET_WEIGHTS.map((value) => getWeightChipMarkup(row, value)).join('')}
@@ -1590,11 +1593,11 @@ function getFocusCardMarkupV2(row, state) {
           ${getCustomWeightMarkup(row)}
           ${
             activeMode === 'limit'
-              ? '<p class="mt-2 text-xs text-neutral-mid">Si eliges un peso, el tope se quitará.</p>'
+              ? '<p class="reparto-focus-note mt-2 text-xs text-neutral-mid">Si eliges un peso, el tope se quitará.</p>'
               : ''
           }
         </div>
-        <label class="block">
+        <label class="reparto-focus-control-group block">
           <span class="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-mid">Tope máximo</span>
           <input
             type="text"
@@ -1603,14 +1606,29 @@ function getFocusCardMarkupV2(row, state) {
             data-reparto-action="limit-input"
             value="${escapeHtml(row.limitInput)}"
             placeholder="Sin tope"
-            class="mt-3 w-full rounded-xl border border-neutral-light px-3 py-2 text-sm text-primary-dark transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-dark"
+            class="reparto-limit-input mt-3 w-full rounded-xl border border-neutral-light px-3 py-2 text-sm text-primary-dark transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-dark"
           >
           ${
             activeMode === 'weight'
-              ? '<p class="mt-2 text-xs text-neutral-mid">Si agregas un tope, el peso volverá a 1x.</p>'
+              ? '<p class="reparto-focus-note mt-2 text-xs text-neutral-mid">Si agregas un tope, el peso volverá a 1x.</p>'
               : ''
           }
         </label>
+        ${
+          rowHasAdjustment(row) || rowWasAdjustedV2(row, state)
+            ? `
+              <div class="reparto-focus-reset-wrap hidden">
+                <button
+                  type="button"
+                  data-reparto-action="reset-row"
+                  data-row-id="${escapeHtml(row.id)}"
+                  class="reparto-focus-reset inline-flex items-center justify-center rounded-full border border-neutral-light px-3 py-2 text-xs font-medium text-primary-dark transition-all duration-200 hover:border-secondary/30 hover:bg-secondary/10 hover:text-secondary">
+                  Quitar ajuste
+                </button>
+              </div>
+            `
+            : ''
+        }
       </div>
     </section>
   `;
@@ -1623,8 +1641,8 @@ function getExceptionItemMarkupV2(row, state) {
   const summary = currentSummary || (pending && appliedSummary ? 'Se quitará esta excepción.' : appliedSummary || 'Sin cambios visibles.');
 
   return `
-    <article class="bg-white px-4 py-4">
-      <div class="flex items-start justify-between gap-4">
+    <article class="reparto-exception-item bg-white px-4 py-4">
+      <div class="reparto-exception-row flex items-start justify-between gap-4">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
             <p class="truncate text-sm font-semibold text-primary-dark">${escapeHtml(row.name)}</p>
@@ -1636,13 +1654,13 @@ function getExceptionItemMarkupV2(row, state) {
           </div>
           <p class="mt-1 text-xs text-neutral-mid">${escapeHtml(summary)}</p>
         </div>
-        <div class="shrink-0 text-right">
+        <div class="reparto-exception-side shrink-0 text-right">
           <p class="text-sm font-semibold text-primary-dark">${formatCurrency(row.estimatedAmount)}</p>
           <button
             type="button"
             data-reparto-action="focus-row"
             data-row-id="${escapeHtml(row.id)}"
-            class="mt-2 inline-flex items-center justify-center rounded-full border border-neutral-light px-3 py-1.5 text-xs font-medium text-primary-dark transition-all duration-200 hover:border-primary/25 hover:bg-primary-light">
+            class="reparto-exception-edit mt-2 inline-flex items-center justify-center rounded-full border border-neutral-light px-3 py-1.5 text-xs font-medium text-primary-dark transition-all duration-200 hover:border-primary/25 hover:bg-primary-light">
             Editar
           </button>
         </div>
@@ -1789,7 +1807,7 @@ function renderRepartoUI() {
     : 'Se calcula autom\u00e1ticamente seg\u00fan los gastos registrados.';
 
   statusChip.className =
-    'inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ' +
+    'reparto-status-chip inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ' +
     (state.invalidReason || pendingCount
       ? 'bg-secondary/10 text-primary-dark'
       : 'bg-primary-light text-primary-dark');
