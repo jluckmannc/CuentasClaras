@@ -826,6 +826,7 @@ function ensureRepartoState(force = false) {
     rows: cloneRepartoRows(source.rows),
     usesFallback: source.usesFallback,
     editorOpen: false,
+    hideIdleFocusCard: false,
     searchQuery: '',
     showRegularParticipants: source.rows.length <= REPARTO_COLLAPSE_THRESHOLD,
     dirty: false,
@@ -1819,6 +1820,17 @@ function notifyInvalidRepartoState(message = 'Los topes actuales no alcanzan par
   showRepartoWarningToast(message);
 }
 
+function revealRepartoSection(elementId, offset = 20) {
+  const targetSection = document.getElementById(elementId);
+  if (!targetSection || targetSection.classList.contains('hidden')) return;
+
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      smoothScrollElementIntoView(targetSection, offset);
+    });
+  });
+}
+
 function renderRepartoUI() {
   const state = ensureRepartoState();
   const summaryNote = document.getElementById('reparto-summary-note');
@@ -1927,7 +1939,10 @@ function renderRepartoUI() {
   accessList.innerHTML = accessRows.length
     ? accessRowsForDisplay.map((row) => getAccessChipMarkupV2(row, focusedRow?.id === row.id)).join('')
     : '<p class="text-sm text-neutral-mid">No hay participantes para ajustar.</p>';
-  focusCard.innerHTML = state.editorOpen ? getFocusCardMarkupV2(focusedRow, state) : '';
+  focusCard.innerHTML =
+    state.editorOpen && (focusedRow || !state.hideIdleFocusCard)
+      ? getFocusCardMarkupV2(focusedRow, state)
+      : '';
 
   ajustesSection.classList.toggle('hidden', !state.editorOpen || adjustmentRows.length === 0);
   ajustesCount.textContent = adjustmentRows.length ? `${adjustmentRows.length}` : '';
@@ -1986,6 +2001,7 @@ function bindRepartoEvents() {
   if (personalizeButton) {
     personalizeButton.onclick = () => {
       state.editorOpen = !state.editorOpen;
+      state.hideIdleFocusCard = false;
       if (!state.editorOpen) {
         setFocusedRowV2(state, null);
       }
@@ -2024,7 +2040,10 @@ function bindRepartoEvents() {
       }
 
       applyRepartoChanges();
+      setFocusedRowV2(state, null);
+      state.hideIdleFocusCard = true;
       renderRepartoUI();
+      revealRepartoSection('reparto-access-shell', 18);
     };
   }
 
@@ -2036,8 +2055,10 @@ function bindRepartoEvents() {
       if (!row) return;
 
       state.editorOpen = true;
+      state.hideIdleFocusCard = false;
       setFocusedRowV2(state, row.id);
       renderRepartoUI();
+      revealRepartoSection('reparto-focus-card', 18);
     });
   });
 
@@ -2052,6 +2073,7 @@ function bindRepartoEvents() {
       row.customWeightInput = '';
       row.limitInput = '';
       clearResetUndoState(state);
+      state.hideIdleFocusCard = false;
       setFocusedRowV2(state, row.id);
       updateDraftRepartoState();
       renderRepartoUI();
@@ -2070,6 +2092,7 @@ function bindRepartoEvents() {
         const nextDefaultWeight = getEffectiveWeight(row) === 1 ? '1,25' : String(getEffectiveWeight(row)).replace('.', ',');
         row.customWeightInput = nextDefaultWeight;
       }
+      state.hideIdleFocusCard = false;
       setFocusedRowV2(state, row.id);
       updateDraftRepartoState();
       renderRepartoUI();
@@ -2087,6 +2110,7 @@ function bindRepartoEvents() {
       const parsedWeight = parsePositiveNumber(row.customWeightInput);
       row.weightValue = parsedWeight === null ? 1 : Number(parsedWeight.toFixed(2));
       clearResetUndoState(state);
+      state.hideIdleFocusCard = false;
       setFocusedRowV2(state, row.id);
       updateDraftRepartoState();
     });
@@ -2108,6 +2132,7 @@ function bindRepartoEvents() {
         row.customWeightInput = '';
       }
       clearResetUndoState(state);
+      state.hideIdleFocusCard = false;
       setFocusedRowV2(state, row.id);
       updateDraftRepartoState();
     });
@@ -2124,6 +2149,7 @@ function bindRepartoEvents() {
 
       resetRowAdjustments(row);
       clearResetUndoState(state);
+      state.hideIdleFocusCard = false;
       setFocusedRowV2(state, row.id);
       updateDraftRepartoState();
       renderRepartoUI();
@@ -2163,7 +2189,7 @@ function smoothScrollElementIntoView(element, offset = 24) {
   const rect = element.getBoundingClientRect();
   const targetTop = Math.max(window.scrollY + rect.top - offset, 0);
 
-  if (window.scrollY <= targetTop + 8) return;
+  if (Math.abs(window.scrollY - targetTop) <= 8) return;
 
   window.scrollTo({
     top: targetTop,
