@@ -1505,6 +1505,85 @@ function setFocusedRowV2(state, rowId = null) {
   });
 }
 
+function shouldOptimizeAccessChipLayout() {
+  return document.body?.classList.contains('reparto-mobile-active') && window.innerWidth < 640;
+}
+
+function getAccessChipMeasureElement() {
+  let measureEl = document.getElementById('reparto-access-chip-measure');
+  if (measureEl) return measureEl;
+
+  measureEl = document.createElement('span');
+  measureEl.id = 'reparto-access-chip-measure';
+  measureEl.setAttribute('aria-hidden', 'true');
+  measureEl.style.position = 'absolute';
+  measureEl.style.visibility = 'hidden';
+  measureEl.style.pointerEvents = 'none';
+  measureEl.style.whiteSpace = 'nowrap';
+  measureEl.style.fontSize = '0.75rem';
+  measureEl.style.fontWeight = '500';
+  measureEl.style.lineHeight = '1';
+  measureEl.style.padding = '0.35rem 0.75rem';
+  measureEl.style.border = '1px solid transparent';
+  measureEl.style.boxSizing = 'border-box';
+  measureEl.style.fontFamily = 'Poppins, sans-serif';
+  document.body.appendChild(measureEl);
+  return measureEl;
+}
+
+function measureAccessChipWidth(label) {
+  const safeLabel = String(label || '').trim();
+  if (!safeLabel) return 0;
+
+  const measureEl = getAccessChipMeasureElement();
+  measureEl.textContent = safeLabel;
+  return Math.ceil(measureEl.getBoundingClientRect().width);
+}
+
+function getOptimizedAccessRows(rows, containerWidth) {
+  if (!shouldOptimizeAccessChipLayout() || rows.length <= 2 || !Number.isFinite(containerWidth) || containerWidth <= 0) {
+    return rows;
+  }
+
+  const gap = 8;
+  const items = rows.map((row, index) => ({
+    row,
+    index,
+    width: measureAccessChipWidth(row.name)
+  }));
+
+  const sortedItems = [...items].sort((a, b) => b.width - a.width || a.index - b.index);
+  const packedRows = [];
+
+  sortedItems.forEach((item) => {
+    let bestRow = null;
+    let smallestRemainingWidth = Infinity;
+
+    packedRows.forEach((candidate) => {
+      const projectedWidth = candidate.usedWidth + (candidate.items.length ? gap : 0) + item.width;
+      const remainingWidth = containerWidth - projectedWidth;
+
+      if (remainingWidth >= 0 && remainingWidth < smallestRemainingWidth) {
+        bestRow = candidate;
+        smallestRemainingWidth = remainingWidth;
+      }
+    });
+
+    if (!bestRow) {
+      packedRows.push({
+        items: [item],
+        usedWidth: item.width
+      });
+      return;
+    }
+
+    bestRow.usedWidth += (bestRow.items.length ? gap : 0) + item.width;
+    bestRow.items.push(item);
+  });
+
+  return packedRows.flatMap((packedRow) => packedRow.items.map((item) => item.row));
+}
+
 function getAccessChipMarkupV2(row, isActive = false) {
   return `
     <button
@@ -1841,8 +1920,12 @@ function renderRepartoUI() {
   dirtyBanner.innerHTML = '';
 
   editorShell.classList.toggle('hidden', !state.editorOpen);
+  const accessRowsForDisplay = getOptimizedAccessRows(
+    accessRows,
+    accessList.clientWidth || accessList.parentElement?.clientWidth || 0
+  );
   accessList.innerHTML = accessRows.length
-    ? accessRows.map((row) => getAccessChipMarkupV2(row, focusedRow?.id === row.id)).join('')
+    ? accessRowsForDisplay.map((row) => getAccessChipMarkupV2(row, focusedRow?.id === row.id)).join('')
     : '<p class="text-sm text-neutral-mid">No hay participantes para ajustar.</p>';
   focusCard.innerHTML = state.editorOpen ? getFocusCardMarkupV2(focusedRow, state) : '';
 
