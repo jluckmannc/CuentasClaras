@@ -65,11 +65,18 @@ CuentasClaras/
 │   ├── fonts/
 │   ├── img/
 │   └── js/
-│       ├── apiService.js
-│       ├── domHandlers.js
-│       ├── resultRenderer.js
-│       ├── stateManager.js
-│       └── utils.js
+│       ├── main.js               # punto de entrada del wizard
+│       ├── wizard.js             # navegación, indicador de pasos, URL/historial
+│       ├── pasoParticipantes.js  # paso 1
+│       ├── pasoGastos.js         # paso 2
+│       ├── pasoReparto.js        # paso 3
+│       ├── resultRenderer.js     # paso 4 (resultado)
+│       ├── calculos.js           # cálculo del reparto (funciones puras)
+│       ├── calculadora.js        # calculadora del campo monto
+│       ├── format.js             # formato de montos, nombres y textos
+│       ├── ui.js                 # utilidades de interfaz compartidas
+│       ├── stateManager.js       # estado en memoria + datos demo
+│       └── apiService.js
 ├── templates/
 │   ├── base.html
 │   ├── balances/
@@ -303,40 +310,33 @@ Las tarjetas, botones, chips y modales deben mantener coherencia con el estilo a
 
 ## 9. Convenciones frontend actuales
 
-Archivos actuales:
+El wizard se carga desde `static/js/main.js` (un solo `<script type="module">`). Cada paso tiene su módulo y no usa funciones globales en `window`, salvo las que necesita el HTML del paso 4.
 
 ### `stateManager.js`
 
-Responsable del estado compartido en memoria:
+Estado compartido en memoria:
 
-- `participantsList`
-- `gastosList`
+- `participantsList`: `[{ id, nombre, cupos }]`. `cupos` = cuántas personas cubre (1 por defecto; ej. un papá que paga por su familia).
+- `gastosList`: misma forma del contrato JSON (`expense_name`, `expense_amount`, `payer`, `participants`, más `tip_enabled` y `tip_percentage`).
+- `topesReparto`: `{ nombre: montoMaximo }` (paso 3, "paga como máximo").
 
-Actualmente contiene también datos de prueba cuando la URL usa `#paso2`.
+Contiene datos de prueba cuando la URL entra directo a `#paso2`, `#paso3` o `#paso4` (escenario elegible con `?demo=`). Una recarga en medio de una sesión real no carga datos de prueba.
 
-### `domHandlers.js`
+### `wizard.js`
 
-Responsable de:
+Navegación entre pasos, indicador de pasos, URL `#pasoN` e historial del navegador (Atrás/Adelante). Impide entrar a un paso sin los datos que necesita.
 
-- agregar participantes;
-- crear chips de participantes;
-- cargar select de pagadores;
-- crear botones de participantes;
-- crear tarjetas de gastos;
-- editar gastos;
-- eliminar gastos;
-- manejar modales;
-- exponer algunas funciones en `window` para uso desde HTML.
+### `pasoParticipantes.js`, `pasoGastos.js`, `pasoReparto.js`
 
-### `utils.js`
+Un módulo por paso. Cada uno exporta `init...()` (eventos, una sola vez) y `mostrar...()` (render al entrar al paso). El paso 2 usa un único formulario para agregar y editar gastos.
 
-Responsable de:
+### `calculos.js`
 
-- estado del paso actual;
-- navegación del wizard;
-- renderizado de pasos;
-- activación/desactivación visual de pasos;
-- utilidades visuales como selección de participantes y toast.
+Cálculo del reparto en el navegador, como funciones puras (sin DOM): división por gasto con cupos, propina, topes y redondeo a pesos enteros. Es la referencia que debe replicar el backend.
+
+### `format.js`, `ui.js`, `calculadora.js`
+
+Formato de montos y nombres; utilidades de interfaz (`h()` para crear DOM seguro, chips, avisos con "Deshacer", diálogo de confirmación); calculadora del campo monto.
 
 ### `resultRenderer.js`
 

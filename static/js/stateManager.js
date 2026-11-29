@@ -1,5 +1,13 @@
+// Estado del wizard en memoria.
+//
+// participantsList: [{ id, nombre, cupos }]
+//   cupos = cuántas personas cubre (1 por defecto). Ej.: un papá que paga por él,
+//   su pareja y dos hijos tiene cupos: 4.
+// gastosList: [{ expense_name, expense_amount, tip_enabled, tip_percentage, payer, participants }]
+// topesReparto: { [nombre]: montoMaximo }  (paso 3, "paga como máximo")
 export const participantsList = [];
 export const gastosList = [];
+export const topesReparto = {};
 
 const DEEP_WIZARD_STEPS = ['#paso2', '#paso3', '#paso4'];
 
@@ -9,9 +17,44 @@ const DEEP_WIZARD_STEPS = ['#paso2', '#paso3', '#paso4'];
 // - 'grupo-3'
 // - 'grupo-5'
 // - 'topes'
-const DEFAULT_WIZARD_DEMO_SCENARIO = 'grupo-grande';
+// - 'familia'   (alguien paga por varias personas)
+const DEFAULT_WIZARD_DEMO_SCENARIO = 'topes';
 
 const DEMO_SCENARIOS = {
+  familia: {
+    participants: [
+      { id: 1, nombre: 'Pedro', cupos: 4 },
+      { id: 2, nombre: 'Ana' },
+      { id: 3, nombre: 'Luis' },
+      { id: 4, nombre: 'Sofía', cupos: 2 }
+    ],
+    expenses: [
+      {
+        expense_name: 'Bencina viaje',
+        expense_amount: 48000,
+        tip_enabled: false,
+        tip_percentage: 10,
+        payer: 'Pedro',
+        participants: ['Pedro', 'Ana', 'Luis', 'Sofía']
+      },
+      {
+        expense_name: 'Almuerzo en ruta',
+        expense_amount: 64000,
+        tip_enabled: true,
+        tip_percentage: 10,
+        payer: 'Ana',
+        participants: ['Pedro', 'Ana', 'Luis', 'Sofía']
+      },
+      {
+        expense_name: 'Entradas al parque',
+        expense_amount: 30000,
+        tip_enabled: false,
+        tip_percentage: 10,
+        payer: 'Luis',
+        participants: ['Ana', 'Luis', 'Sofía']
+      }
+    ]
+  },
   'grupo-grande': {
     participants: [
       { id: 1, nombre: 'Camila Soto' },
@@ -165,7 +208,7 @@ function seedWizardDemoData() {
   const scenario = DEMO_SCENARIOS[scenarioKey] || DEMO_SCENARIOS[DEFAULT_WIZARD_DEMO_SCENARIO];
 
   participantsList.push(
-    ...scenario.participants.map((participant) => ({ ...participant }))
+    ...scenario.participants.map((participant) => ({ cupos: 1, ...participant }))
   );
 
   gastosList.push(
@@ -182,6 +225,18 @@ function seedWizardDemoData() {
 // - /organizar-gastos?demo=grupo-3#paso3   -> escenario chico de 3 personas
 // - /organizar-gastos?demo=grupo-5#paso3   -> escenario mediano
 // - /organizar-gastos?demo=topes#paso3     -> útil para probar límites
-if (DEEP_WIZARD_STEPS.includes(window.location.hash)) {
+//
+// El wizard guarda en history.state { ccWizard: true, paso, demo } al navegar.
+// Ese estado sobrevive a una recarga, así que si alguien recarga en #paso3 durante
+// una sesión real (demo: false) NO se cargan los datos de prueba: el wizard vuelve
+// al paso 1. Si la URL se escribió a mano (sin history.state) o la sesión ya era
+// demo, se cargan los datos de prueba como siempre.
+const wizardHistoryState = window.history.state;
+const isReloadOfRealSession = Boolean(wizardHistoryState?.ccWizard && !wizardHistoryState?.demo);
+
+export const wizardDemoActive =
+  DEEP_WIZARD_STEPS.includes(window.location.hash) && !isReloadOfRealSession;
+
+if (wizardDemoActive) {
   seedWizardDemoData();
 }

@@ -36,3 +36,157 @@
   background-color: #0077ff; /* Color azul primario */
   transition: width 0.6s linear;
 }
+
+/* ======================================================================== */
+/* Componentes del wizard (/organizar-gastos/)                               */
+/* Prefijo cc- para distinguirlos de las utilidades de Tailwind.             */
+/* ======================================================================== */
+@layer components {
+  /* Tarjetas y formularios */
+  .cc-tarjeta {
+    @apply w-full rounded-2xl bg-white p-5 shadow-lg sm:p-8;
+  }
+  .cc-etiqueta-campo {
+    @apply mb-1.5 block text-sm font-semibold text-primary-dark;
+  }
+  .cc-input {
+    @apply h-11 w-full rounded-lg border border-neutral-light bg-white px-4 font-input text-sm text-primary-dark placeholder:text-neutral-mid/70 focus:outline-none focus:ring-2 focus:ring-primary-dark;
+  }
+  .cc-input-grupo {
+    @apply flex h-11 w-full rounded-lg border border-neutral-light bg-white focus-within:border-transparent focus-within:ring-2 focus-within:ring-primary-dark;
+  }
+  /* Bloque marcable con error (pagador, participantes): deja aire para el borde */
+  .cc-bloque {
+    @apply -mx-2 rounded-xl px-2 py-1 transition-shadow;
+  }
+  .cc-campo-error {
+    border-color: theme('colors.error.DEFAULT') !important;
+    @apply ring-2 ring-error/25;
+  }
+  .cc-mensaje {
+    @apply min-h-[1.25rem] text-xs text-error opacity-0 transition-opacity duration-200;
+  }
+  .cc-mensaje-visible {
+    @apply opacity-100;
+  }
+
+  /* Botones */
+  .cc-boton-primario {
+    @apply inline-flex items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-primary-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:bg-neutral-light disabled:text-neutral-mid;
+  }
+  .cc-boton-peligro {
+    @apply bg-error hover:bg-error/90;
+  }
+  .cc-boton-secundario {
+    @apply inline-flex items-center justify-center rounded-lg border border-neutral-light bg-white px-5 py-2.5 text-sm font-medium text-primary-dark transition-colors hover:border-primary/30 hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40;
+  }
+  .cc-boton-chico {
+    @apply inline-flex min-h-[2.25rem] items-center justify-center rounded-full border border-neutral-light bg-white px-4 text-xs font-medium text-primary-dark transition-colors hover:border-primary/30 hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-[2rem];
+  }
+  .cc-boton-chico-peligro {
+    @apply hover:border-error/30 hover:bg-error-light hover:text-error;
+  }
+  .cc-link {
+    @apply font-semibold text-primary underline-offset-2 hover:underline focus:outline-none focus-visible:underline;
+  }
+  .cc-volver {
+    @apply mb-3 mt-1 flex items-center gap-2 self-start py-2 pr-2 text-sm text-primary-dark hover:underline;
+  }
+
+  /* Chips seleccionables (pagador, participantes, propina, tope) */
+  .cc-chip {
+    @apply inline-flex min-h-[2.25rem] items-center gap-1.5 whitespace-nowrap rounded-full border border-neutral-light bg-white px-3.5 text-sm font-medium text-primary-dark transition-colors duration-150 hover:border-primary/30 hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-[2rem] sm:text-[13px];
+  }
+  .cc-chip[aria-pressed='true'],
+  .cc-chip[aria-checked='true'] {
+    @apply border-primary-dark bg-primary-dark text-white hover:border-primary-dark hover:bg-primary-dark;
+  }
+  .cc-chip-extra {
+    @apply rounded-full bg-primary-light px-1.5 text-[11px] font-semibold leading-5 text-primary-dark;
+  }
+  .cc-chip[aria-pressed='true'] .cc-chip-extra {
+    @apply bg-white/20 text-white;
+  }
+
+  /* Paso 1: personas del grupo */
+  .cc-persona {
+    @apply flex max-w-full items-center gap-1.5 rounded-full bg-neutral-light py-1 pl-3 pr-1 text-xs font-medium text-primary-dark md:text-sm;
+  }
+  .cc-persona-cupos {
+    @apply inline-flex shrink-0 items-center gap-0.5 rounded-full bg-white px-1.5 text-[11px] font-semibold leading-5;
+  }
+  .cc-persona-quitar {
+    @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-neutral-mid transition-colors hover:bg-white hover:text-primary-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark;
+  }
+  .cc-stepper {
+    @apply flex h-9 w-9 items-center justify-center rounded-full border border-neutral-light bg-white text-lg leading-none text-primary-dark transition-colors hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white sm:h-8 sm:w-8;
+  }
+
+  /* Paso 2: tarjetas de gasto */
+  .cc-form-editando {
+    @apply ring-2 ring-primary/50;
+  }
+  .cc-gasto {
+    @apply rounded-2xl bg-white shadow-md transition-shadow duration-300;
+  }
+  .cc-gasto-editando {
+    @apply ring-2 ring-primary/50;
+  }
+  .cc-gasto-resaltado {
+    @apply ring-2 ring-primary/40;
+  }
+  .cc-gasto-cabecera {
+    @apply flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:px-5;
+  }
+  .cc-gasto-detalle {
+    @apply border-t border-neutral-light px-4 pb-4 pt-3 text-sm text-primary-dark sm:px-5;
+  }
+
+  /* Paso 3: filas por persona */
+  .cc-fila-cabecera {
+    @apply flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-primary-light/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 disabled:cursor-default disabled:hover:bg-transparent sm:px-8;
+  }
+  .cc-fila-detalle {
+    @apply bg-primary-light/50 px-5 pb-4 pt-2 text-sm sm:px-8;
+  }
+  .cc-etiqueta {
+    @apply rounded-full bg-secondary/15 px-2 py-0.5 text-[11px] font-semibold text-primary-dark;
+  }
+  .cc-pastilla {
+    @apply inline-flex items-center rounded-full border border-neutral-light bg-white px-3 py-1 text-xs font-medium text-primary-dark;
+  }
+  .cc-pastilla-acento {
+    @apply border-secondary/30 bg-secondary/10;
+  }
+
+  /* Aviso inferior */
+  .cc-aviso {
+    @apply fixed bottom-6 left-1/2 z-[70] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 translate-y-2 items-center gap-4 rounded-xl bg-primary-dark px-4 py-3 text-sm text-white opacity-0 shadow-lg transition-all duration-200;
+  }
+  .cc-aviso-visible {
+    @apply translate-y-0 opacity-100;
+  }
+}
+
+/* En móvil, desde el paso 2 el encabezado (logo + pasos) se compacta para
+   que el contenido aparezca antes en pantalla. */
+@media (max-width: 639px) {
+  body.wizard-compact-header #wizard-shell {
+    padding-top: 1.25rem;
+  }
+  body.wizard-compact-header #wizard-logo {
+    height: 3.25rem;
+    margin-bottom: 0.875rem;
+  }
+  body.wizard-compact-header #wizard-progress {
+    margin-bottom: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-aviso,
+  .cc-chip,
+  .cc-gasto {
+    transition: none;
+  }
+}

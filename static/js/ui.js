@@ -1,0 +1,179 @@
+// ui.js
+// Utilidades de interfaz compartidas por los pasos del wizard.
+
+// Crea elementos de forma segura: los textos siempre se insertan como texto,
+// nunca como HTML (los nombres y gastos los escribe el usuario).
+//   h('p', { class: 'text-sm', 'aria-live': 'polite' }, 'Hola ', h('strong', {}, nombre))
+export function h(tag, atributos = {}, ...hijos) {
+  const elemento = document.createElement(tag);
+
+  Object.entries(atributos || {}).forEach(([clave, valor]) => {
+    if (valor === null || valor === undefined || valor === false) return;
+    if (clave === 'class') {
+      elemento.className = valor;
+    } else if (clave === 'dataset') {
+      Object.assign(elemento.dataset, valor);
+    } else if (clave.startsWith('on') && typeof valor === 'function') {
+      elemento.addEventListener(clave.slice(2).toLowerCase(), valor);
+    } else if (valor === true) {
+      elemento.setAttribute(clave, '');
+    } else {
+      elemento.setAttribute(clave, String(valor));
+    }
+  });
+
+  hijos.flat().forEach((hijo) => {
+    if (hijo === null || hijo === undefined || hijo === false) return;
+    elemento.append(hijo instanceof Node ? hijo : String(hijo));
+  });
+
+  return elemento;
+}
+
+// Íconos SVG fijos (no contienen datos del usuario).
+const ICONOS = {
+  chevron: '<path d="M6 8l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  check: '<path d="M5 10.5l3.2 3.2L15 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  cerrar: '<path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  personas: '<circle cx="7.5" cy="7" r="2.5" stroke="currentColor" stroke-width="1.5"/><circle cx="13.5" cy="8" r="2" stroke="currentColor" stroke-width="1.5"/><path d="M3 16c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4M12 12.6c.5-.4 1-.6 1.5-.6 2 0 3.5 1.2 3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
+};
+
+export function icono(nombre, clase = 'h-4 w-4') {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 20 20');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', clase);
+  svg.innerHTML = ICONOS[nombre] || '';
+  return svg;
+}
+
+// --- Errores en formularios -------------------------------------------------
+export function marcarCampo(elemento, conError) {
+  if (!elemento) return;
+  elemento.classList.toggle('cc-campo-error', Boolean(conError));
+  if (conError) {
+    elemento.setAttribute('aria-invalid', 'true');
+  } else {
+    elemento.removeAttribute('aria-invalid');
+  }
+}
+
+export function mostrarMensaje(elemento, texto) {
+  if (!elemento) return;
+  elemento.textContent = texto;
+  elemento.classList.toggle('cc-mensaje-visible', Boolean(texto));
+}
+
+// --- Aviso inferior (toast), con acción opcional "Deshacer" ----------------
+let temporizadorAviso = null;
+
+export function mostrarAviso(texto, { accion = null, duracion = 2600 } = {}) {
+  const aviso = document.getElementById('cc-aviso');
+  const textoEl = document.getElementById('cc-aviso-texto');
+  const boton = document.getElementById('cc-aviso-accion');
+  if (!aviso || !textoEl || !boton) return;
+
+  window.clearTimeout(temporizadorAviso);
+  textoEl.textContent = texto;
+
+  if (accion) {
+    boton.textContent = accion.texto;
+    boton.onclick = () => {
+      ocultarAviso();
+      accion.alHacer();
+    };
+    boton.classList.remove('hidden');
+  } else {
+    boton.onclick = null;
+    boton.classList.add('hidden');
+  }
+
+  aviso.classList.remove('hidden');
+  requestAnimationFrame(() => aviso.classList.add('cc-aviso-visible'));
+  temporizadorAviso = window.setTimeout(ocultarAviso, accion ? Math.max(duracion, 5000) : duracion);
+}
+
+export function ocultarAviso() {
+  const aviso = document.getElementById('cc-aviso');
+  if (!aviso) return;
+  aviso.classList.remove('cc-aviso-visible');
+  window.clearTimeout(temporizadorAviso);
+  temporizadorAviso = window.setTimeout(() => aviso.classList.add('hidden'), 200);
+}
+
+// --- Diálogo de confirmación ------------------------------------------------
+// Devuelve una promesa con true (confirmó) o false (canceló, Esc o clic fuera).
+export function confirmar({ titulo, mensaje, textoConfirmar = 'Confirmar', peligro = false }) {
+  const modal = document.getElementById('cc-confirmar');
+  const tituloEl = document.getElementById('cc-confirmar-titulo');
+  const mensajeEl = document.getElementById('cc-confirmar-mensaje');
+  const aceptar = document.getElementById('cc-confirmar-aceptar');
+  const cancelar = document.getElementById('cc-confirmar-cancelar');
+  if (!modal) return Promise.resolve(window.confirm(mensaje));
+
+  const focoPrevio = document.activeElement;
+  tituloEl.textContent = titulo;
+  mensajeEl.textContent = mensaje;
+  aceptar.textContent = textoConfirmar;
+  aceptar.classList.toggle('cc-boton-peligro', peligro);
+  aceptar.classList.toggle('cc-boton-primario', !peligro);
+  modal.classList.remove('hidden');
+  aceptar.focus();
+
+  return new Promise((resolver) => {
+    const cerrar = (resultado) => {
+      modal.classList.add('hidden');
+      aceptar.onclick = null;
+      cancelar.onclick = null;
+      modal.onclick = null;
+      document.removeEventListener('keydown', alTeclear, true);
+      if (focoPrevio instanceof HTMLElement) focoPrevio.focus({ preventScroll: true });
+      resolver(resultado);
+    };
+    const alTeclear = (evento) => {
+      if (evento.key === 'Escape') {
+        evento.preventDefault();
+        evento.stopPropagation();
+        cerrar(false);
+      }
+    };
+
+    aceptar.onclick = () => cerrar(true);
+    cancelar.onclick = () => cerrar(false);
+    modal.onclick = (evento) => {
+      if (evento.target === modal) cerrar(false);
+    };
+    document.addEventListener('keydown', alTeclear, true);
+  });
+}
+
+// --- Chips seleccionables ---------------------------------------------------
+// Un mismo componente para "¿Quién pagó?" (uno) y "¿Entre quiénes?" (varios).
+export function chip({ texto, seleccionado = false, extra = null, tipo = 'multiple', alTocar }) {
+  const boton = h(
+    'button',
+    {
+      type: 'button',
+      class: 'cc-chip',
+      role: tipo === 'unico' ? 'radio' : null,
+      'aria-checked': tipo === 'unico' ? String(seleccionado) : null,
+      'aria-pressed': tipo === 'unico' ? null : String(seleccionado),
+      dataset: { nombre: texto },
+      onClick: alTocar
+    },
+    texto,
+    extra ? h('span', { class: 'cc-chip-extra' }, extra) : null
+  );
+  return boton;
+}
+
+export function desplazarHasta(elemento, margen = 16) {
+  if (!elemento) return;
+  const arriba = elemento.getBoundingClientRect().top + window.scrollY - margen;
+  window.scrollTo({ top: Math.max(arriba, 0), behavior: preferirMenosMovimiento() ? 'auto' : 'smooth' });
+}
+
+export function preferirMenosMovimiento() {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+}

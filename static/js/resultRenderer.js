@@ -28,16 +28,25 @@ export function renderResultados(resumen) {
     const bloque = document.createElement('div');
     bloque.className = 'bg-white rounded-2xl shadow-md p-6';
 
+    // Los nombres vienen del usuario: se insertan siempre como texto, nunca como HTML.
     const titulo = document.createElement('h3');
     titulo.className = 'text-primary-dark font-bold text-base mb-2';
-    titulo.innerHTML = `👉 A <span class="text-secondary">${acreedor}</span>:`; // Nombre en color
+    const nombreAcreedor = document.createElement('span');
+    nombreAcreedor.className = 'text-secondary';
+    nombreAcreedor.textContent = acreedor;
+    titulo.append('👉 A ', nombreAcreedor, ':');
 
     const lista = document.createElement('ul');
     lista.className = 'text-sm text-neutral-mid list-disc list-inside space-y-1';
-    
+
     deudores.forEach(({ deudor, monto }) => {
       const item = document.createElement('li');
-      item.innerHTML = `<strong>${deudor}</strong> paga <span class="text-primary-dark">$${monto.toLocaleString('es-CL')}</span>`;
+      const nombreDeudor = document.createElement('strong');
+      nombreDeudor.textContent = deudor;
+      const montoTexto = document.createElement('span');
+      montoTexto.className = 'text-primary-dark';
+      montoTexto.textContent = `$${Number(monto).toLocaleString('es-CL')}`;
+      item.append(nombreDeudor, ' paga ', montoTexto);
       lista.appendChild(item);
     });
     
