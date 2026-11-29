@@ -23,6 +23,15 @@ export function initWizard({ alMostrarPaso, validarResultado }) {
   puedeIrAlResultado = validarResultado || puedeIrAlResultado;
 
   window.addEventListener('popstate', alCambiarHistorial);
+
+  // Los pasos ya completados del indicador llevan de vuelta a ese paso.
+  document.querySelectorAll('#wizard-progress [data-paso]').forEach((boton) => {
+    boton.addEventListener('click', () => {
+      const destino = Number(boton.dataset.paso);
+      if (destino < pasoActual) irAPaso(destino);
+    });
+  });
+
   mostrarPaso(pasoPermitido(pasoDesdeHash()));
 }
 
@@ -68,13 +77,13 @@ function mostrarPaso(paso, { guardarEnHistorial = true } = {}) {
 // --- Indicador de pasos -----------------------------------------------------------
 const CIRCULO_BASE = 'w-6 h-6 rounded-full flex items-center justify-center text-sm transition-all duration-300';
 const CIRCULO = {
-  completado: `${CIRCULO_BASE} bg-primary-dark text-white`,
+  completado: `${CIRCULO_BASE} bg-primary-dark text-white group-hover:ring-4 group-hover:ring-primary/15 group-active:scale-90`,
   actual: `${CIRCULO_BASE} bg-primary-dark text-white ring-4 ring-primary/15`,
   pendiente: `${CIRCULO_BASE} bg-neutral-light text-primary-dark`
 };
 const ETIQUETA_BASE = 'mt-1 text-[11px] sm:text-xs font-body whitespace-nowrap transition-colors duration-300';
 const ETIQUETA = {
-  completado: `${ETIQUETA_BASE} text-primary-dark`,
+  completado: `${ETIQUETA_BASE} text-primary-dark underline-offset-2 group-hover:underline`,
   actual: `${ETIQUETA_BASE} text-primary-dark font-semibold`,
   pendiente: `${ETIQUETA_BASE} text-neutral-mid`
 };
@@ -84,8 +93,9 @@ const CHECK_SVG =
 function sincronizarIndicador(actual) {
   for (let paso = 1; paso <= TOTAL_PASOS; paso += 1) {
     const circulo = document.getElementById(`wizard-${paso}`);
-    const etiqueta = circulo?.parentElement?.querySelector('p');
-    if (!circulo || !etiqueta) continue;
+    const boton = circulo?.closest('[data-paso]');
+    const etiqueta = boton?.querySelector('[data-etiqueta]');
+    if (!circulo || !boton || !etiqueta) continue;
 
     const estado = paso < actual ? 'completado' : paso === actual ? 'actual' : 'pendiente';
     circulo.className = CIRCULO[estado];
@@ -93,8 +103,10 @@ function sincronizarIndicador(actual) {
     else circulo.textContent = String(paso);
     etiqueta.className = ETIQUETA[estado];
 
-    if (estado === 'actual') circulo.parentElement.setAttribute('aria-current', 'step');
-    else circulo.parentElement.removeAttribute('aria-current');
+    boton.disabled = estado !== 'completado';
+    boton.title = estado === 'completado' ? `Volver a ${etiqueta.textContent}` : '';
+    if (estado === 'actual') boton.setAttribute('aria-current', 'step');
+    else boton.removeAttribute('aria-current');
   }
 
   for (let paso = 1; paso < TOTAL_PASOS; paso += 1) {

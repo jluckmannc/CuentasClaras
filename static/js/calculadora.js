@@ -3,7 +3,7 @@
 // Se abre desde cualquier botón con la clase .calculator-trigger y
 // data-calculator-target="<id del campo de monto>".
 import { digitosMonto } from './format.js';
-import { mostrarAviso } from './ui.js';
+import { mostrarAviso, enfocarCampo } from './ui.js';
 
 const showToast = (texto) => mostrarAviso(texto);
 const normalizeAmountValue = (valor) => digitosMonto(valor);
@@ -216,7 +216,7 @@ function applyCalculatorResult() {
   targetInput.value = String(roundedResult);
   targetInput.dispatchEvent(new Event('input', { bubbles: true }));
   closeCalculatorModal();
-  targetInput.focus();
+  enfocarCampo(targetInput);
 
   if (roundedChanged) {
     const roundedFormatted = roundedResult.toLocaleString('es-CL');

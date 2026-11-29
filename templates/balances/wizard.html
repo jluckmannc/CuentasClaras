@@ -2,59 +2,43 @@
   {% load static %}
 
   {% block content %}
-  <div id="wizard-shell" class="flex flex-col items-center justify-start min-h-screen px-4 pt-8 md:px-6 md:pt-12 bg-primary-light">
+  <div id="wizard-shell" class="flex flex-col items-center justify-start min-h-screen px-4 pt-6 md:px-6 md:pt-10 bg-primary-light">
 
-    <!-- Logo -->
-    <img id="wizard-logo" src="{% static 'img/logo.png' %}" alt="Logo Cuentas Claras" class="h-16 md:h-20 mb-6">
-
-    <!-- Flujo de pasos -->
-    <div id="wizard-progress" class="flex items-center w-full mb-8 md:mb-10 max-w-md mx-auto gap-x-2 md:gap-x-4">
-      <!-- Paso 1 -->
-      <div class="wizard-step flex flex-col items-center shrink-0 w-16">
-        <div id="wizard-1" class="w-6 h-6 rounded-full bg-primary-dark flex items-center justify-center text-white text-sm">1</div>
-        <p class="mt-1 text-[11px] sm:text-xs font-body text-primary-dark whitespace-nowrap">Participantes</p>
-      </div>
-
-      <!-- Conector 1‑2 -->
-      <div class="relative flex-1 h-[2px] bg-neutral-light">
+    <!-- Flujo de pasos: los pasos ya hechos se pueden tocar para volver -->
+    <nav id="wizard-progress" aria-label="Pasos" class="flex items-start w-full mb-8 md:mb-10 max-w-md mx-auto gap-x-2 md:gap-x-4">
+      <button type="button" data-paso="1" disabled class="wizard-step group flex flex-col items-center shrink-0 w-16 rounded-lg disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+        <span id="wizard-1" class="w-6 h-6 rounded-full bg-neutral-light flex items-center justify-center text-primary-dark text-sm">1</span>
+        <span data-etiqueta class="mt-1 text-[11px] sm:text-xs font-body text-neutral-mid whitespace-nowrap">Participantes</span>
+      </button>
+      <div class="relative mt-[11px] flex-1 h-[2px] bg-neutral-light" aria-hidden="true">
         <div id="conector-1-2" class="absolute inset-0 bg-primary-dark transition-all duration-500 ease-linear" style="width:0%"></div>
       </div>
-
-      <!-- Paso 2 -->
-      <div class="wizard-step flex flex-col items-center shrink-0 w-16">
-        <div id="wizard-2" class="w-6 h-6 rounded-full bg-neutral-light flex items-center justify-center text-primary-dark text-sm">2</div>
-        <p class="mt-1 text-[11px] sm:text-xs font-body text-neutral-mid whitespace-nowrap">Gastos</p>
-      </div>
-
-      <!-- Conector 2‑3 -->
-      <div class="relative flex-1 h-[2px] bg-neutral-light">
+      <button type="button" data-paso="2" disabled class="wizard-step group flex flex-col items-center shrink-0 w-16 rounded-lg disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+        <span id="wizard-2" class="w-6 h-6 rounded-full bg-neutral-light flex items-center justify-center text-primary-dark text-sm">2</span>
+        <span data-etiqueta class="mt-1 text-[11px] sm:text-xs font-body text-neutral-mid whitespace-nowrap">Gastos</span>
+      </button>
+      <div class="relative mt-[11px] flex-1 h-[2px] bg-neutral-light" aria-hidden="true">
         <div id="conector-2-3" class="absolute inset-0 bg-primary-dark transition-all duration-500 ease-linear" style="width:0%"></div>
       </div>
-
-      <!-- Paso 3 -->
-      <div class="wizard-step flex flex-col items-center shrink-0 w-16">
-        <div id="wizard-3" class="w-6 h-6 rounded-full bg-neutral-light flex items-center justify-center text-primary-dark text-sm">3</div>
-        <p class="mt-1 text-[11px] sm:text-xs font-body text-neutral-mid whitespace-nowrap">Reparto</p>
-      </div>
-
-      <!-- Conector 3‑4 -->
-      <div class="relative flex-1 h-[2px] bg-neutral-light">
+      <button type="button" data-paso="3" disabled class="wizard-step group flex flex-col items-center shrink-0 w-16 rounded-lg disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+        <span id="wizard-3" class="w-6 h-6 rounded-full bg-neutral-light flex items-center justify-center text-primary-dark text-sm">3</span>
+        <span data-etiqueta class="mt-1 text-[11px] sm:text-xs font-body text-neutral-mid whitespace-nowrap">Reparto</span>
+      </button>
+      <div class="relative mt-[11px] flex-1 h-[2px] bg-neutral-light" aria-hidden="true">
         <div id="conector-3-4" class="absolute inset-0 bg-primary-dark transition-all duration-500 ease-linear" style="width:0%"></div>
       </div>
-
-      <!-- Paso 4 -->
-      <div class="wizard-step flex flex-col items-center shrink-0 w-16">
-        <div id="wizard-4" class="w-6 h-6 rounded-full bg-neutral-light flex items-center justify-center text-primary-dark text-sm">4</div>
-        <p class="mt-1 text-[11px] sm:text-xs font-body text-neutral-mid whitespace-nowrap">Resultado</p>
-      </div>
-    </div>
+      <button type="button" data-paso="4" disabled class="wizard-step group flex flex-col items-center shrink-0 w-16 rounded-lg disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+        <span id="wizard-4" class="w-6 h-6 rounded-full bg-neutral-light flex items-center justify-center text-primary-dark text-sm">4</span>
+        <span data-etiqueta class="mt-1 text-[11px] sm:text-xs font-body text-neutral-mid whitespace-nowrap">Resultado</span>
+      </button>
+    </nav>
 
     <!-- ================================================================== -->
     <!-- Paso 1: Participantes                                               -->
     <!-- ================================================================== -->
     <section id="step-participants" class="cc-tarjeta max-w-sm md:max-w-md mb-8" aria-labelledby="p-titulo">
-      <h2 id="p-titulo" class="text-xl md:text-2xl font-title text-primary-dark mb-4">¿Quiénes compartieron los gastos?</h2>
-      <p class="text-xs md:text-sm font-body text-neutral-mid mb-6">Añade a todas las personas que participaron en los gastos compartidos.</p>
+      <h2 id="p-titulo" class="cc-titulo-paso">¿Quiénes compartieron los gastos?</h2>
+      <p class="cc-subtitulo-paso mb-6">Agrega a todas las personas que participaron en los gastos compartidos.</p>
 
       <div class="flex flex-col md:flex-row w-full gap-2">
         <label for="p-input" class="sr-only">Nombre de la persona</label>
@@ -66,11 +50,11 @@
           autocomplete="off"
           enterkeyhint="done"
           aria-describedby="p-mensaje"
-          class="w-full md:flex-1 min-w-0 px-4 py-2 border border-neutral-light rounded-lg font-input text-primary-dark focus:outline-none focus:ring-2 focus:ring-primary-dark">
+          class="cc-input md:flex-1 min-w-0">
         <button
           id="p-agregar"
           type="button"
-          class="bg-primary hover:bg-primary-dark text-white font-bold px-4 md:px-5 py-2 rounded-lg transition-all duration-300 transform hover:scale-105 active:scale-95">
+          class="cc-boton-primario cc-boton-grande">
           Agregar
         </button>
       </div>
@@ -78,22 +62,24 @@
 
       <ul id="p-lista" class="flex flex-wrap gap-2 mt-2" aria-label="Personas del grupo"></ul>
 
-      <!-- Opcional: alguien paga por varias personas (pareja, hijos) -->
-      <div id="p-cupos" class="hidden mt-5 rounded-xl border border-neutral-light">
-        <button
-          id="p-cupos-toggle"
-          type="button"
-          aria-expanded="false"
-          aria-controls="p-cupos-panel"
-          class="flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-medium text-primary-dark transition-colors hover:bg-primary-light/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-          <span data-signo class="w-3 text-center text-neutral-mid" aria-hidden="true">+</span>
-          ¿Alguien paga por más personas?
-        </button>
-        <div id="p-cupos-panel" class="hidden border-t border-neutral-light px-4 pb-2 pt-3">
-          <p class="text-xs leading-relaxed text-neutral-mid">
-            Por ejemplo, alguien que paga por su pareja o sus hijos. Contará como esa cantidad de personas en los gastos donde participe.
+      <!-- Opcional: alguien paga por varias personas (pareja, hijos).
+           Siempre a la vista en una línea; se ajusta tocando el nombre. -->
+      <div id="p-cupos" class="hidden mt-3">
+        <p id="p-cupos-ayuda" class="text-xs leading-relaxed text-neutral-mid">
+          ¿Alguien paga por más personas, como su pareja o hijos? Toca su nombre.
+        </p>
+        <div id="p-cupos-editor" class="hidden mt-3 rounded-xl bg-primary-light px-3 py-2.5" role="group" aria-labelledby="p-cupos-texto">
+          <p id="p-cupos-texto" class="truncate text-sm text-primary-dark">
+            <strong id="p-cupos-nombre" class="font-semibold"></strong> paga por
           </p>
-          <ul id="p-cupos-lista" class="mt-1 divide-y divide-neutral-light"></ul>
+          <div class="mt-2 flex items-center justify-between gap-3">
+            <div class="flex shrink-0 items-center gap-2">
+              <button id="p-cupos-menos" type="button" class="cc-stepper" aria-label="Una persona menos">−</button>
+              <span id="p-cupos-valor" class="w-[5.5rem] text-center text-sm text-primary-dark" aria-live="polite"></span>
+              <button id="p-cupos-mas" type="button" class="cc-stepper" aria-label="Una persona más">+</button>
+            </div>
+            <button id="p-cupos-listo" type="button" class="cc-link cc-tactil shrink-0 text-sm">Listo</button>
+          </div>
         </div>
       </div>
 
@@ -101,7 +87,7 @@
         <button
           id="p-continuar"
           type="button"
-          class="bg-secondary hover:bg-secondary-hover text-white font-bold py-2 px-6 rounded-lg transition-all duration-300 transform hover:scale-105 active:scale-95">
+          class="cc-boton-continuar">
           Continuar
         </button>
       </div>
@@ -116,12 +102,10 @@
       </button>
 
       <div id="g-form" class="cc-tarjeta">
-        <div id="g-editando" class="hidden mb-4 flex items-center justify-between gap-3 rounded-xl bg-primary-light px-3 py-2">
-          <p id="g-editando-texto" class="min-w-0 truncate text-sm font-medium text-primary-dark"></p>
-          <button id="g-cancelar-edicion" type="button" class="cc-link shrink-0">Cancelar</button>
+        <div class="mb-6 flex items-baseline justify-between gap-4">
+          <h2 id="g-titulo" class="cc-titulo-paso min-w-0 break-words">¿Qué gastos realizaron?</h2>
+          <button id="g-cancelar-edicion" type="button" class="cc-link cc-tactil hidden shrink-0 text-sm">Cancelar</button>
         </div>
-
-        <h2 id="g-titulo" class="text-xl md:text-2xl font-title text-primary-dark text-center mb-6">¿Qué gastos realizaron?</h2>
 
         <div class="flex flex-col gap-5">
           <!-- Qué -->
@@ -135,9 +119,9 @@
           <div>
             <label for="g-monto" class="cc-etiqueta-campo">Monto</label>
             <div id="g-monto-campo" class="cc-input-grupo">
-              <span class="flex items-center pl-4 pr-1 text-sm text-primary-dark" aria-hidden="true">$</span>
+              <span class="flex items-center pl-4 pr-1 text-base text-primary-dark sm:text-sm" aria-hidden="true">$</span>
               <input id="g-monto" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done"
-                placeholder="0" class="h-full min-w-0 flex-1 bg-transparent pr-2 font-input text-sm text-primary-dark focus:outline-none">
+                placeholder="0" class="h-full min-w-0 flex-1 bg-transparent pr-2 font-input text-base text-primary-dark focus:outline-none sm:text-sm">
               <button
                 type="button"
                 data-calculator-target="g-monto"
@@ -157,12 +141,12 @@
             </div>
 
             <div class="mt-2">
-              <button id="g-propina-toggle" type="button" class="cc-link text-xs">+ Agregar propina</button>
+              <button id="g-propina-toggle" type="button" class="cc-link cc-tactil text-xs">+ Agregar propina</button>
               <div id="g-propina-panel" class="hidden">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="text-xs font-semibold text-primary-dark">Propina</span>
                   <div id="g-propina-opciones" class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Porcentaje de propina"></div>
-                  <button id="g-propina-quitar" type="button" class="ml-auto text-xs text-neutral-mid underline underline-offset-2 hover:text-primary-dark">Quitar</button>
+                  <button id="g-propina-quitar" type="button" class="cc-tactil ml-auto text-xs text-neutral-mid underline underline-offset-2 hover:text-primary-dark">Quitar</button>
                 </div>
                 <p id="g-propina-resumen" class="mt-1 text-xs text-neutral-mid" aria-live="polite"></p>
               </div>
@@ -182,7 +166,7 @@
                 ¿Entre quiénes se divide?
                 <span id="g-cuenta" class="ml-1 text-xs font-normal text-neutral-mid"></span>
               </p>
-              <button id="g-todos" type="button" class="cc-link shrink-0 text-xs">Ninguno</button>
+              <button id="g-todos" type="button" class="cc-link cc-tactil shrink-0 text-xs">Ninguno</button>
             </div>
             <div id="g-participantes" class="flex flex-wrap gap-2" role="group" aria-labelledby="g-participantes-etiqueta"></div>
           </div>
@@ -196,8 +180,8 @@
               <button
                 id="g-guardar"
                 type="button"
-                class="bg-primary hover:bg-primary-dark text-white font-bold py-2.5 px-8 rounded-lg transition-all duration-300 transform hover:scale-105 active:scale-95">
-                Agregar Gasto
+                class="cc-boton-primario cc-boton-grande px-8">
+                Agregar gasto
               </button>
             </div>
           </div>
@@ -221,7 +205,7 @@
         <button
           id="g-continuar"
           type="button"
-          class="hidden bg-secondary hover:bg-secondary-hover text-white font-bold py-3 px-8 rounded-2xl transition-all duration-300 transform hover:scale-105 active:scale-95 text-lg">
+          class="cc-boton-continuar hidden">
           Continuar
         </button>
       </div>
@@ -236,8 +220,8 @@
       </button>
 
       <div class="cc-tarjeta">
-        <h2 id="r-titulo" class="text-xl md:text-2xl font-title text-primary-dark">¿Cuánto le toca a cada uno?</h2>
-        <p class="mt-1 text-sm text-neutral-mid">Según los gastos registrados. Toca un nombre para ver el detalle.</p>
+        <h2 id="r-titulo" class="cc-titulo-paso">¿Cuánto le toca a cada uno?</h2>
+        <p class="cc-subtitulo-paso">Según los gastos registrados. Toca un nombre para ver el detalle.</p>
         <div id="r-resumen" class="mt-4 flex flex-wrap gap-2"></div>
 
         <ul id="r-lista" class="mt-5 -mx-5 sm:-mx-8 divide-y divide-neutral-light border-y border-neutral-light" aria-label="Cuánto le toca a cada persona"></ul>
@@ -264,10 +248,10 @@
 
           <label for="r-tope-input" class="cc-etiqueta-campo mt-4">Paga como máximo</label>
           <div id="r-tope-campo" class="cc-input-grupo">
-            <span class="flex items-center pl-4 pr-1 text-sm text-primary-dark" aria-hidden="true">$</span>
+            <span class="flex items-center pl-4 pr-1 text-base text-primary-dark sm:text-sm" aria-hidden="true">$</span>
             <input id="r-tope-input" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done"
               placeholder="Ej. 20.000" aria-describedby="r-tope-explicacion"
-              class="h-full min-w-0 flex-1 rounded-r-lg bg-transparent pr-3 font-input text-sm text-primary-dark focus:outline-none">
+              class="h-full min-w-0 flex-1 rounded-r-lg bg-transparent pr-3 font-input text-base text-primary-dark focus:outline-none sm:text-sm">
           </div>
 
           <p id="r-tope-explicacion" class="mt-3 text-sm leading-relaxed" aria-live="polite"></p>
@@ -285,7 +269,7 @@
         <button
           id="r-continuar"
           type="button"
-          class="bg-secondary hover:bg-secondary-hover text-white font-bold py-3 px-8 rounded-2xl transition-all duration-300 transform hover:scale-105 active:scale-95 text-lg disabled:cursor-not-allowed disabled:bg-neutral-light disabled:text-neutral-mid disabled:hover:scale-100">
+          class="cc-boton-continuar">
           Continuar
         </button>
       </div>

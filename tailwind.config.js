@@ -1,4 +1,9 @@
 module.exports = {
+  // hover: solo en pantallas con mouse. En el celular el efecto quedaba
+  // "pegado" en el botón después de tocarlo.
+  future: {
+    hoverOnlyWhenSupported: true,
+  },
   content: [
     './templates/**/*.html',
     './static/**/*.js',

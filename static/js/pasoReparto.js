@@ -3,7 +3,7 @@
 // un tope ("paga como máximo $X"). La diferencia la cubre el resto del grupo.
 import { participantsList, gastosList, topesReparto } from './stateManager.js';
 import { formatearPesos, formatearDigitos, enlazarCampoMonto, montoDesdeTexto, plural, unirLista } from './format.js';
-import { h, icono, chip, mostrarMensaje, mostrarAviso, desplazarHasta } from './ui.js';
+import { h, icono, chip, mostrarMensaje, mostrarAviso, desplazarHasta, enfocarCampo } from './ui.js';
 import { calcularReparto } from './calculos.js';
 
 let el = {};
@@ -81,7 +81,8 @@ function abrirPanel(nombre) {
   el.input.value = tope !== undefined ? formatearDigitos(String(tope)) : '';
   render();
   desplazarHasta(el.panel, 16);
-  (nombre ? el.input : el.personas.querySelector('button'))?.focus({ preventScroll: true });
+  if (nombre) enfocarCampo(el.input, { preventScroll: true });
+  else el.personas.querySelector('button')?.focus({ preventScroll: true });
 }
 
 function cerrarPanel() {
@@ -205,7 +206,7 @@ function renderPanel(reparto) {
             const tope = topesReparto[p.nombre];
             el.input.value = tope !== undefined ? formatearDigitos(String(tope)) : '';
             render();
-            el.input.focus({ preventScroll: true });
+            enfocarCampo(el.input, { preventScroll: true });
           }
         })
       )

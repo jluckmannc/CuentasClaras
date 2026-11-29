@@ -2,18 +2,34 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Poppins */
+/* Poppins: los pesos que usa el sitio (400, 500, 600, 700), desde static/fonts. */
 @font-face {
   font-family: 'Poppins';
   src: url('/static/fonts/Poppins/Poppins-Regular.ttf') format('truetype');
   font-weight: 400;
   font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Poppins';
+  src: url('/static/fonts/Poppins/Poppins-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
 }
 @font-face {
   font-family: 'Poppins';
   src: url('/static/fonts/Poppins/Poppins-SemiBold.ttf') format('truetype');
   font-weight: 600;
   font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Poppins';
+  src: url('/static/fonts/Poppins/Poppins-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
 }
 
 
@@ -42,15 +58,31 @@
 /* Prefijo cc- para distinguirlos de las utilidades de Tailwind.             */
 /* ======================================================================== */
 @layer components {
+  /* Barra superior: enlaces, con la página actual marcada */
+  .cc-nav-link {
+    @apply rounded-md px-3 py-2 text-sm font-medium text-white/85 transition-colors duration-200 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60;
+  }
+  .cc-nav-link[aria-current='page'] {
+    @apply bg-white/10 text-white;
+  }
+
   /* Tarjetas y formularios */
   .cc-tarjeta {
     @apply w-full rounded-2xl bg-white p-5 shadow-lg sm:p-8;
   }
+  /* Títulos de cada paso: misma jerarquía en todo el wizard */
+  .cc-titulo-paso {
+    @apply font-title text-xl font-semibold leading-tight tracking-[-0.01em] text-primary-dark md:text-2xl;
+  }
+  .cc-subtitulo-paso {
+    @apply mt-1.5 text-sm leading-relaxed text-neutral-mid;
+  }
   .cc-etiqueta-campo {
     @apply mb-1.5 block text-sm font-semibold text-primary-dark;
   }
+  /* 16px en móvil: con menos, Safari en iPhone hace zoom al tocar el campo. */
   .cc-input {
-    @apply h-11 w-full rounded-lg border border-neutral-light bg-white px-4 font-input text-sm text-primary-dark placeholder:text-neutral-mid/70 focus:outline-none focus:ring-2 focus:ring-primary-dark;
+    @apply h-11 w-full rounded-lg border border-neutral-light bg-white px-4 font-input text-base text-primary-dark placeholder:text-neutral-mid/70 focus:outline-none focus:ring-2 focus:ring-primary-dark sm:text-sm;
   }
   .cc-input-grupo {
     @apply flex h-11 w-full rounded-lg border border-neutral-light bg-white focus-within:border-transparent focus-within:ring-2 focus-within:ring-primary-dark;
@@ -71,17 +103,25 @@
   }
 
   /* Botones */
+  /* Todos los botones responden al presionar (se hunden un poco), no al pasar el mouse. */
   .cc-boton-primario {
-    @apply inline-flex items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-primary-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:bg-neutral-light disabled:text-neutral-mid;
+    @apply inline-flex items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-white transition duration-150 hover:bg-primary-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-neutral-light disabled:text-neutral-mid disabled:active:scale-100;
+  }
+  .cc-boton-grande {
+    @apply min-h-[2.75rem] px-6 py-0 text-base;
+  }
+  /* Botón naranjo para avanzar de paso (el mismo en los pasos 1, 2 y 3) */
+  .cc-boton-continuar {
+    @apply inline-flex min-h-[2.75rem] items-center justify-center rounded-lg bg-secondary px-6 text-base font-bold text-white transition duration-150 hover:bg-secondary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 focus-visible:ring-offset-2 active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-neutral-light disabled:text-neutral-mid disabled:active:scale-100;
   }
   .cc-boton-peligro {
     @apply bg-error hover:bg-error/90;
   }
   .cc-boton-secundario {
-    @apply inline-flex items-center justify-center rounded-lg border border-neutral-light bg-white px-5 py-2.5 text-sm font-medium text-primary-dark transition-colors hover:border-primary/30 hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40;
+    @apply inline-flex items-center justify-center rounded-lg border border-neutral-light bg-white px-5 py-2.5 text-sm font-medium text-primary-dark transition duration-150 hover:border-primary/30 hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.97];
   }
   .cc-boton-chico {
-    @apply inline-flex min-h-[2.25rem] items-center justify-center rounded-full border border-neutral-light bg-white px-4 text-xs font-medium text-primary-dark transition-colors hover:border-primary/30 hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-[2rem];
+    @apply inline-flex min-h-[2.25rem] items-center justify-center rounded-full border border-neutral-light bg-white px-4 text-xs font-medium text-primary-dark transition duration-150 hover:border-primary/30 hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.97] sm:min-h-[2rem];
   }
   .cc-boton-chico-peligro {
     @apply hover:border-error/30 hover:bg-error-light hover:text-error;
@@ -89,13 +129,17 @@
   .cc-link {
     @apply font-semibold text-primary underline-offset-2 hover:underline focus:outline-none focus-visible:underline;
   }
+  /* Enlaces de texto chico: agranda el área que se puede tocar sin mover el diseño. */
+  .cc-tactil {
+    @apply -mx-1.5 -my-2 px-1.5 py-2;
+  }
   .cc-volver {
     @apply mb-3 mt-1 flex items-center gap-2 self-start py-2 pr-2 text-sm text-primary-dark hover:underline;
   }
 
   /* Chips seleccionables (pagador, participantes, propina, tope) */
   .cc-chip {
-    @apply inline-flex min-h-[2.25rem] items-center gap-1.5 whitespace-nowrap rounded-full border border-neutral-light bg-white px-3.5 text-sm font-medium text-primary-dark transition-colors duration-150 hover:border-primary/30 hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-[2rem] sm:text-[13px];
+    @apply inline-flex min-h-[2.25rem] items-center gap-1.5 whitespace-nowrap rounded-full border border-neutral-light bg-white px-3.5 text-sm font-medium text-primary-dark transition duration-150 hover:border-primary/30 hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.97] sm:min-h-[2rem] sm:text-[13px];
   }
   .cc-chip[aria-pressed='true'],
   .cc-chip[aria-checked='true'] {
@@ -110,13 +154,25 @@
 
   /* Paso 1: personas del grupo */
   .cc-persona {
-    @apply flex max-w-full items-center gap-1.5 rounded-full bg-neutral-light py-1 pl-3 pr-1 text-xs font-medium text-primary-dark md:text-sm;
+    @apply flex max-w-full items-center rounded-full bg-neutral-light pr-1 text-xs font-medium text-primary-dark transition-colors duration-150 md:text-sm;
+  }
+  .cc-persona-nombre {
+    @apply flex min-w-0 items-center gap-1.5 self-stretch rounded-l-full py-1 pl-3 pr-1.5 text-left transition-transform duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 active:scale-[0.97];
+  }
+  .cc-persona-activa {
+    @apply bg-primary-dark text-white;
+  }
+  .cc-persona-activa .cc-persona-cupos {
+    @apply text-primary-dark;
+  }
+  .cc-persona-activa .cc-persona-quitar {
+    @apply text-white/70 hover:bg-white/15 hover:text-white;
   }
   .cc-persona-cupos {
     @apply inline-flex shrink-0 items-center gap-0.5 rounded-full bg-white px-1.5 text-[11px] font-semibold leading-5;
   }
   .cc-persona-quitar {
-    @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-neutral-mid transition-colors hover:bg-white hover:text-primary-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark;
+    @apply my-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-neutral-mid transition-colors hover:bg-white hover:text-primary-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark;
   }
   .cc-stepper {
     @apply flex h-9 w-9 items-center justify-center rounded-full border border-neutral-light bg-white text-lg leading-none text-primary-dark transition-colors hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white sm:h-8 sm:w-8;
@@ -168,15 +224,11 @@
   }
 }
 
-/* En móvil, desde el paso 2 el encabezado (logo + pasos) se compacta para
-   que el contenido aparezca antes en pantalla. */
+/* En móvil, desde el paso 2 el indicador de pasos se compacta para que el
+   contenido aparezca antes en pantalla. */
 @media (max-width: 639px) {
   body.wizard-compact-header #wizard-shell {
     padding-top: 1.25rem;
-  }
-  body.wizard-compact-header #wizard-logo {
-    height: 3.25rem;
-    margin-bottom: 0.875rem;
   }
   body.wizard-compact-header #wizard-progress {
     margin-bottom: 0.75rem;

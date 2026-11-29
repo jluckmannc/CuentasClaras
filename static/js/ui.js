@@ -48,6 +48,25 @@ export function icono(nombre, clase = 'h-4 w-4') {
   return svg;
 }
 
+// --- Foco en campos de texto ------------------------------------------------
+// En pantallas táctiles, poner el foco en un campo abre el teclado. Por eso, al
+// tocar un botón nunca se salta a un campo: solo se mueve el foco si el teclado
+// ya estaba abierto (por ejemplo, al pasar de "¿Qué se pagó?" a "Monto") o si
+// se usa mouse.
+function esCampoDeTexto(elemento) {
+  if (!(elemento instanceof HTMLElement)) return false;
+  if (elemento.isContentEditable || elemento.tagName === 'TEXTAREA') return true;
+  return elemento.tagName === 'INPUT' && !['button', 'checkbox', 'radio', 'submit', 'reset'].includes(elemento.type);
+}
+
+export function enfocarCampo(campo, { seleccionar = false, ...opciones } = {}) {
+  if (!campo) return;
+  const tactil = window.matchMedia?.('(pointer: coarse)')?.matches ?? false;
+  if (tactil && !esCampoDeTexto(document.activeElement)) return;
+  campo.focus(opciones);
+  if (seleccionar) campo.select?.();
+}
+
 // --- Errores en formularios -------------------------------------------------
 export function marcarCampo(elemento, conError) {
   if (!elemento) return;
@@ -128,7 +147,8 @@ export function confirmar({ titulo, mensaje, textoConfirmar = 'Confirmar', pelig
       cancelar.onclick = null;
       modal.onclick = null;
       document.removeEventListener('keydown', alTeclear, true);
-      if (focoPrevio instanceof HTMLElement) focoPrevio.focus({ preventScroll: true });
+      if (esCampoDeTexto(focoPrevio)) enfocarCampo(focoPrevio, { preventScroll: true });
+      else if (focoPrevio instanceof HTMLElement) focoPrevio.focus({ preventScroll: true });
       resolver(resultado);
     };
     const alTeclear = (evento) => {

@@ -3,7 +3,7 @@
 // Un solo formulario sirve para agregar y para editar.
 import { participantsList, gastosList } from './stateManager.js';
 import { formatearPesos, formatearDigitos, enlazarCampoMonto, montoDesdeTexto, unirLista, plural } from './format.js';
-import { h, icono, chip, marcarCampo, mostrarMensaje, mostrarAviso, confirmar, desplazarHasta } from './ui.js';
+import { h, icono, chip, marcarCampo, mostrarMensaje, mostrarAviso, confirmar, desplazarHasta, enfocarCampo as enfocarTexto } from './ui.js';
 import { PROPINAS_SUGERIDAS, totalDe, propinaDe, dividirGasto, cuposDe } from './calculos.js';
 
 const ETIQUETAS_FALTANTES = {
@@ -23,8 +23,6 @@ export function initPasoGastos({ alContinuar, alVolver }) {
   el = {
     form: document.getElementById('g-form'),
     titulo: document.getElementById('g-titulo'),
-    editando: document.getElementById('g-editando'),
-    editandoTexto: document.getElementById('g-editando-texto'),
     cancelarEdicion: document.getElementById('g-cancelar-edicion'),
     nombre: document.getElementById('g-nombre'),
     monto: document.getElementById('g-monto'),
@@ -55,7 +53,7 @@ export function initPasoGastos({ alContinuar, alVolver }) {
   el.nombre.addEventListener('keydown', (evento) => {
     if (evento.key === 'Enter') {
       evento.preventDefault();
-      el.monto.focus();
+      enfocarTexto(el.monto);
     }
   });
 
@@ -147,7 +145,7 @@ function cargarEnFormulario(gasto) {
   renderFormulario();
   renderLista();
   desplazarHasta(el.form, 12);
-  el.nombre.focus({ preventScroll: true });
+  enfocarTexto(el.nombre, { preventScroll: true });
 }
 
 function gastoDesdeBorrador() {
@@ -189,9 +187,7 @@ function guardar() {
   reiniciarFormulario();
   mostrarAviso(`Gasto agregado: ${gasto.expense_name}`);
   resaltarTarjeta(gasto);
-  if (window.matchMedia?.('(pointer: fine)').matches) {
-    el.nombre.focus({ preventScroll: true });
-  }
+  enfocarTexto(el.nombre, { preventScroll: true });
 }
 
 async function puedeSalir() {
@@ -243,8 +239,8 @@ function quitarError(clave) {
 }
 
 function enfocarCampo(clave) {
-  if (clave === 'nombre') el.nombre.focus();
-  else if (clave === 'monto') el.monto.focus();
+  if (clave === 'nombre') enfocarTexto(el.nombre);
+  else if (clave === 'monto') enfocarTexto(el.monto);
   else if (clave === 'pagador') el.pagador.querySelector('button')?.focus();
   else el.participantes.querySelector('button')?.focus();
 }
@@ -253,10 +249,9 @@ function enfocarCampo(clave) {
 function renderFormulario() {
   const enEdicion = Boolean(editando);
   el.form.classList.toggle('cc-form-editando', enEdicion);
-  el.editando.classList.toggle('hidden', !enEdicion);
-  el.editandoTexto.textContent = enEdicion ? `Editando "${editando.expense_name}"` : '';
-  el.titulo.textContent = enEdicion ? 'Editar gasto' : '¿Qué gastos realizaron?';
-  el.guardar.textContent = enEdicion ? 'Guardar cambios' : 'Agregar Gasto';
+  el.cancelarEdicion.classList.toggle('hidden', !enEdicion);
+  el.titulo.textContent = enEdicion ? `Editando «${editando.expense_name}»` : '¿Qué gastos realizaron?';
+  el.guardar.textContent = enEdicion ? 'Guardar cambios' : 'Agregar gasto';
 
   renderPagador();
   renderParticipantes();

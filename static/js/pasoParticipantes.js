@@ -2,7 +2,7 @@
 // Paso 1: quiénes participaron y, opcionalmente, por cuántas personas paga cada uno.
 import { participantsList, gastosList, topesReparto } from './stateManager.js';
 import { normalizarNombre, claveNombre, plural } from './format.js';
-import { h, icono, marcarCampo, mostrarMensaje, confirmar, mostrarAviso } from './ui.js';
+import { h, icono, marcarCampo, mostrarMensaje, confirmar, mostrarAviso, enfocarCampo } from './ui.js';
 import { cuposDe } from './calculos.js';
 
 const MIN_PARTICIPANTES = 2;
@@ -10,7 +10,8 @@ const MAX_CUPOS = 15;
 const MENSAJE_MINIMO = 'Debes agregar al menos 2 participantes para continuar.';
 
 let el = {};
-let cuposAbierto = false;
+// Persona cuyo "paga por N personas" se está ajustando (o '' si ninguna).
+let personaCupos = '';
 
 export function initPasoParticipantes({ alContinuar }) {
   el = {
@@ -19,9 +20,12 @@ export function initPasoParticipantes({ alContinuar }) {
     mensaje: document.getElementById('p-mensaje'),
     lista: document.getElementById('p-lista'),
     cuposBloque: document.getElementById('p-cupos'),
-    cuposToggle: document.getElementById('p-cupos-toggle'),
-    cuposPanel: document.getElementById('p-cupos-panel'),
-    cuposLista: document.getElementById('p-cupos-lista'),
+    cuposEditor: document.getElementById('p-cupos-editor'),
+    cuposNombre: document.getElementById('p-cupos-nombre'),
+    cuposValor: document.getElementById('p-cupos-valor'),
+    cuposMenos: document.getElementById('p-cupos-menos'),
+    cuposMas: document.getElementById('p-cupos-mas'),
+    cuposListo: document.getElementById('p-cupos-listo'),
     continuar: document.getElementById('p-continuar')
   };
 
@@ -34,15 +38,17 @@ export function initPasoParticipantes({ alContinuar }) {
   });
   el.input.addEventListener('input', limpiarError);
 
-  el.cuposToggle.addEventListener('click', () => {
-    cuposAbierto = !cuposAbierto;
-    renderCupos();
+  el.cuposMenos.addEventListener('click', () => cambiarCupos(-1));
+  el.cuposMas.addEventListener('click', () => cambiarCupos(1));
+  el.cuposListo.addEventListener('click', cerrarCupos);
+  el.cuposEditor.addEventListener('keydown', (evento) => {
+    if (evento.key === 'Escape') cerrarCupos();
   });
 
   el.continuar.addEventListener('click', () => {
     if (participantsList.length < MIN_PARTICIPANTES) {
       mostrarError(MENSAJE_MINIMO);
-      el.input.focus();
+      enfocarCampo(el.input);
       return;
     }
     alContinuar();
@@ -62,21 +68,20 @@ function agregarDesdeCampo() {
   if (!nombre) {
     el.input.value = '';
     mostrarError('Escribe un nombre para agregarlo.');
-    el.input.focus();
+    enfocarCampo(el.input);
     return;
   }
 
   const existente = participantsList.find((p) => claveNombre(p.nombre) === claveNombre(nombre));
   if (existente) {
     mostrarError(`${existente.nombre} ya está en la lista. Si es otra persona, agrega una inicial o apellido.`);
-    el.input.focus();
-    el.input.select();
+    enfocarCampo(el.input, { seleccionar: true });
     return;
   }
 
   participantsList.push({ id: Date.now(), nombre, cupos: 1 });
   el.input.value = '';
-  el.input.focus();
+  enfocarCampo(el.input);
   limpiarError();
   render();
 }
@@ -111,16 +116,31 @@ async function quitarParticipante(nombre) {
     }
   }
   delete topesReparto[nombre];
+  if (personaCupos === nombre) personaCupos = '';
 
   render();
   if (pagados.length || participa.length) {
     mostrarAviso(`${nombre} fue quitado del grupo`);
   }
-  el.input.focus();
+  enfocarCampo(el.input);
 }
 
-function cambiarCupos(nombre, diferencia) {
-  const participante = participantsList.find((p) => p.nombre === nombre);
+// Tocar un nombre abre (o cierra) el ajuste "paga por N personas" de esa persona.
+function alternarCupos(nombre) {
+  personaCupos = personaCupos === nombre ? '' : nombre;
+  render();
+  if (personaCupos) el.cuposMas.focus({ preventScroll: true });
+}
+
+function cerrarCupos() {
+  const nombre = personaCupos;
+  personaCupos = '';
+  render();
+  el.lista.querySelector(`[data-nombre="${CSS.escape(nombre)}"]`)?.focus({ preventScroll: true });
+}
+
+function cambiarCupos(diferencia) {
+  const participante = participantsList.find((p) => p.nombre === personaCupos);
   if (!participante) return;
   participante.cupos = Math.min(MAX_CUPOS, Math.max(1, cuposDe(participante) + diferencia));
   render();
@@ -128,6 +148,7 @@ function cambiarCupos(nombre, diferencia) {
 
 // --- Render -------------------------------------------------------------------
 function render() {
+  if (personaCupos && !participantsList.some((p) => p.nombre === personaCupos)) personaCupos = '';
   renderChips();
   renderCupos();
   if (participantsList.length >= MIN_PARTICIPANTES && el.mensaje.textContent === MENSAJE_MINIMO) {
@@ -139,13 +160,26 @@ function renderChips() {
   el.lista.replaceChildren(
     ...participantsList.map((p) => {
       const cupos = cuposDe(p);
+      const activa = personaCupos === p.nombre;
       return h(
         'li',
-        { class: 'cc-persona' },
-        h('span', { class: 'truncate' }, p.nombre),
-        cupos > 1
-          ? h('span', { class: 'cc-persona-cupos', title: `Paga por ${cupos} personas` }, icono('personas', 'h-3.5 w-3.5'), String(cupos))
-          : null,
+        { class: `cc-persona ${activa ? 'cc-persona-activa' : ''}` },
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'cc-persona-nombre',
+            'aria-pressed': String(activa),
+            'aria-label': `${p.nombre} (paga por ${plural(cupos, 'persona')})`,
+            'aria-controls': 'p-cupos-editor',
+            dataset: { nombre: p.nombre },
+            onClick: () => alternarCupos(p.nombre)
+          },
+          h('span', { class: 'truncate' }, p.nombre),
+          cupos > 1
+            ? h('span', { class: 'cc-persona-cupos', 'aria-hidden': 'true' }, icono('personas', 'h-3.5 w-3.5'), String(cupos))
+            : null
+        ),
         h(
           'button',
           {
@@ -162,47 +196,22 @@ function renderChips() {
 }
 
 function renderCupos() {
-  const hayPersonas = participantsList.length > 0;
-  const alguienConCupos = participantsList.some((p) => cuposDe(p) > 1);
-  const abierto = hayPersonas && (cuposAbierto || alguienConCupos);
+  el.cuposBloque.classList.toggle('hidden', participantsList.length === 0);
 
-  el.cuposBloque.classList.toggle('hidden', !hayPersonas);
-  el.cuposToggle.setAttribute('aria-expanded', String(abierto));
-  el.cuposToggle.querySelector('[data-signo]').textContent = abierto ? '−' : '+';
-  el.cuposPanel.classList.toggle('hidden', !abierto);
+  const participante = participantsList.find((p) => p.nombre === personaCupos);
+  el.cuposEditor.classList.toggle('hidden', !participante);
+  if (!participante) return;
 
-  if (!abierto) return;
-
-  el.cuposLista.replaceChildren(
-    ...participantsList.map((p) => {
-      const cupos = cuposDe(p);
-      return h(
-        'li',
-        { class: 'flex items-center justify-between gap-3 py-2' },
-        h('span', { class: 'min-w-0 truncate text-sm text-primary-dark' }, p.nombre),
-        h(
-          'div',
-          { class: 'flex shrink-0 items-center gap-2' },
-          h('button', {
-            type: 'button',
-            class: 'cc-stepper',
-            'aria-label': `Restar una persona a ${p.nombre}`,
-            disabled: cupos <= 1,
-            onClick: () => cambiarCupos(p.nombre, -1)
-          }, '−'),
-          h('span', { class: 'w-[5.5rem] text-center text-sm text-primary-dark', 'aria-live': 'polite' },
-            h('strong', { class: 'font-semibold' }, String(cupos)), cupos === 1 ? ' persona' : ' personas'),
-          h('button', {
-            type: 'button',
-            class: 'cc-stepper',
-            'aria-label': `Sumar una persona a ${p.nombre}`,
-            disabled: cupos >= MAX_CUPOS,
-            onClick: () => cambiarCupos(p.nombre, 1)
-          }, '+')
-        )
-      );
-    })
-  );
+  const cupos = cuposDe(participante);
+  el.cuposNombre.textContent = participante.nombre;
+  el.cuposValor.replaceChildren(h('strong', { class: 'font-semibold' }, String(cupos)), cupos === 1 ? ' persona' : ' personas');
+  el.cuposMenos.disabled = cupos <= 1;
+  el.cuposMas.disabled = cupos >= MAX_CUPOS;
+  el.cuposMenos.setAttribute('aria-label', `Restar una persona a ${participante.nombre}`);
+  el.cuposMas.setAttribute('aria-label', `Sumar una persona a ${participante.nombre}`);
+  // Si el botón con foco quedó deshabilitado (llegó al límite), el foco pasa al otro.
+  if (document.activeElement === el.cuposMenos && el.cuposMenos.disabled) el.cuposMas.focus();
+  if (document.activeElement === el.cuposMas && el.cuposMas.disabled) el.cuposMenos.focus();
 }
 
 function mostrarError(texto) {
