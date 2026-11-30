@@ -1,4 +1,9 @@
 module.exports = {
+  // hover: solo en pantallas con mouse. En el celular el efecto quedaba
+  // "pegado" en el botón después de tocarlo.
+  future: {
+    hoverOnlyWhenSupported: true,
+  },
   content: [
     './templates/**/*.html',
     './static/**/*.js',
@@ -31,6 +36,13 @@ module.exports = {
         accent: {
           success: '#48cae4',       // Verde menta suave (pasos completados, highlights)
           warning: '#ff3b30',       // Rojo claro para alertas (mantenido si necesitas)
+        },
+
+        // Errores de formulario: coral oscuro con contraste AA sobre blanco
+        // (el coral secondary #ff7b6b no se lee bien en texto pequeño).
+        error: {
+          DEFAULT: '#c9372c',
+          light: '#fdecea',
         }
       },
       width: {
