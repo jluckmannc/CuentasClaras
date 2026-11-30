@@ -172,7 +172,7 @@ export function confirmar({ titulo, mensaje, textoConfirmar = 'Confirmar', pelig
   mensajeEl.textContent = mensaje;
   aceptar.textContent = textoConfirmar;
   aceptar.classList.toggle('cc-boton-peligro', peligro);
-  aceptar.classList.toggle('cc-boton-primario', !peligro);
+  aceptar.classList.add('cc-boton-primario');
   abrirModal(modal, modal.firstElementChild);
   aceptar.focus();
 
