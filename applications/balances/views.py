@@ -1,57 +1,62 @@
 import json
 from django.shortcuts import render
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from .utils import calcular_balances, agrupar_transacciones_por_acreedor
+from django.http import HttpResponse, JsonResponse
+from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
+
+from . import services
+from .calculators import RepartoInvalido
+from .validators import PayloadInvalido
 
 
 def home(request):
     return render(request, 'static_pages/home.html')
 
+# La cookie CSRF la usa el paso 4 para pedir el PDF.
+@ensure_csrf_cookie
 def wizard(request):
     return render(request, 'balances/wizard.html')
 
 
-def validar_payload_gastos(datos):
-    expenses = datos.get("expenses")
-    if not isinstance(expenses, list) or not expenses:
-        return "Debes enviar una lista de gastos válida."
-
-    for gasto in expenses:
-        amount = gasto.get("expense_amount")
-        if isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0:
-            return "Cada gasto debe tener un monto entero mayor a 0."
-
-    return None
-
-
 @csrf_exempt
 def procesar_gastos(request):
-    if request.method == 'POST':
-        try:
-            # Parsear el cuerpo de la solicitud como JSON
-            datos = json.loads(request.body)
+    """Recibe gastos, personas (cupos) y montos máximos; responde quién le paga a quién."""
+    if request.method != 'POST':
+        return JsonResponse({"error": "Método no permitido"}, status=405)
 
-            error_validacion = validar_payload_gastos(datos)
-            if error_validacion:
-                return JsonResponse({"error": error_validacion}, status=400)
+    datos, error = _leer_json(request)
+    if error:
+        return error
 
-            # Llamar a la función de cálculo de balances
-            balances, transacciones = calcular_balances(datos)
-
-            # Responder con los balances y transacciones al frontend
-            return JsonResponse({
-                "status": "success",
-                "balances": balances,
-                "resumen": agrupar_transacciones_por_acreedor(transacciones)
-            })
-
-        except json.JSONDecodeError:
-            return JsonResponse({"error": "Datos JSON inválidos"}, status=400)
-
-    return JsonResponse({"error": "Método no permitido"}, status=405)
+    try:
+        return JsonResponse(services.procesar_gastos(datos))
+    except (PayloadInvalido, RepartoInvalido) as error:
+        return JsonResponse({"error": str(error)}, status=400)
 
 
+def _leer_json(request):
+    try:
+        return json.loads(request.body), None
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None, JsonResponse({"error": "Datos JSON inválidos"}, status=400)
+
+
+def exportar_pdf(request):
+    """Mismo payload que /procesar-gastos/; responde el resumen de pagos en PDF."""
+    if request.method != 'POST':
+        return JsonResponse({"error": "Método no permitido"}, status=405)
+
+    datos, error = _leer_json(request)
+    if error:
+        return error
+
+    try:
+        contenido, nombre = services.generar_pdf(datos)
+    except (PayloadInvalido, RepartoInvalido) as error:
+        return JsonResponse({"error": str(error)}, status=400)
+
+    respuesta = HttpResponse(contenido, content_type='application/pdf')
+    respuesta['Content-Disposition'] = f'attachment; filename="{nombre}"'
+    return respuesta
 
 
 def about(request):
