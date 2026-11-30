@@ -37,6 +37,15 @@
     <!-- Paso 1: Participantes                                               -->
     <!-- ================================================================== -->
     <section id="step-participants" class="cc-tarjeta max-w-sm md:max-w-md mb-8" aria-labelledby="p-titulo">
+      <!-- Último resumen guardado en este dispositivo (guardado.js) -->
+      <div id="p-retomar" class="hidden mb-5 flex items-center gap-3 rounded-xl bg-primary-light py-2.5 pl-4 pr-2">
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-semibold text-primary-dark">Tu último resumen</p>
+          <p id="p-retomar-detalle" class="text-xs leading-snug text-neutral-mid"></p>
+        </div>
+        <button id="p-retomar-ver" type="button" class="cc-boton-chico">Ver</button>
+        <button id="p-retomar-descartar" type="button" class="cc-persona-quitar" aria-label="Descartar el resumen guardado"></button>
+      </div>
       <h2 id="p-titulo" class="cc-titulo-paso">¿Quiénes compartieron los gastos?</h2>
       <p class="cc-subtitulo-paso mb-6">Agrega a todas las personas que participaron en los gastos compartidos.</p>
 
@@ -243,11 +252,6 @@
 
         <ul id="r-lista" class="mt-5 -mx-5 sm:-mx-8 divide-y divide-neutral-light border-y border-neutral-light" aria-label="Cuánto le toca a cada persona"></ul>
 
-        <div class="mt-4 flex items-baseline justify-between gap-4">
-          <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-mid">Total</p>
-          <p id="r-total" class="text-lg font-semibold text-primary-dark whitespace-nowrap"></p>
-        </div>
-
         <!-- Pista: el máximo se pone tocando el nombre de la persona -->
         <p id="r-tope-cta" class="mt-6 rounded-xl bg-primary-light px-4 py-3 text-xs leading-relaxed text-neutral-mid">
           <span class="font-semibold text-primary-dark">¿Alguien no puede pagar todo?</span>
@@ -270,16 +274,24 @@
           </div>
         </div>
 
-        <p id="r-aviso" role="alert" class="cc-mensaje mt-4 text-center"></p>
-      </div>
-
-      <div class="mt-8 flex justify-center">
-        <button
-          id="r-continuar"
-          type="button"
-          class="cc-boton-continuar">
-          Continuar
-        </button>
+        <!-- Total y Continuar: quedan pegados abajo de la pantalla mientras se
+             recorre la lista y se acomodan al final de la tarjeta. -->
+        <div id="r-sensor" aria-hidden="true"></div>
+        <div id="r-barra" class="cc-barra-acciones flex-col items-stretch gap-0">
+          <p id="r-aviso" role="alert" class="cc-mensaje min-h-0 text-center empty:hidden [&:not(:empty)]:mb-3"></p>
+          <div class="flex items-center justify-between gap-4">
+            <div class="min-w-0">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-mid">Total</p>
+              <p id="r-total" class="text-lg font-semibold leading-tight text-primary-dark whitespace-nowrap tabular-nums"></p>
+            </div>
+            <button
+              id="r-continuar"
+              type="button"
+              class="cc-boton-continuar shrink-0">
+              Continuar
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -365,62 +377,103 @@
       </div>
     </div>
 
-    <!-- Paso 4: Resultados -->
-    <div id="step-resultados" class="hidden flex flex-col w-full max-w-md md:max-w-lg mx-auto px-4 pt-0 mb-12 md:px-8 md:pt-0 bg-primary-light min-h-screen">
-      <!-- Volver -->
-      <button id="volver-gastos" class="flex items-center text-primary-dark text-sm mt-4 mb-6 hover:underline transition-colors">
-        <span class="mr-2 text-lg">←</span> Volver a Gastos
+    <!-- Paso 4: Resultado. Lo arma pasoResultado.js -->
+    <section id="step-resultados" class="hidden w-full max-w-md md:max-w-lg flex flex-col mb-8" aria-labelledby="res-titulo">
+      <button id="res-volver" type="button" class="cc-volver">
+        <span aria-hidden="true">←</span> Volver a Reparto
       </button>
 
-      <!-- Título y copiar -->
-      <div class="flex justify-between items-center mb-6">
-        <h2 class="text-2xl md:text-3xl font-title text-primary-dark font-bold">Resumen de Pagos</h2>
-        <button id="copiar-resumen" onclick="copiarResultadosTexto()" class="flex items-center gap-1 text-sm text-primary-dark underline hover:text-primary hover:scale-105 transition-all active:scale-95 font-medium">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><rect x="3" y="3" width="13" height="13" rx="2" stroke="currentColor" stroke-width="2" fill="none"/></svg>
-          Copiar
-        </button>
-      </div>
+      <div id="res-tarjeta" class="cc-tarjeta">
+        <h2 id="res-titulo" class="cc-titulo-paso">¿Quién le paga a quién?</h2>
+        <p id="res-subtitulo" class="cc-subtitulo-paso">Toca cada transferencia cuando esté hecha.</p>
 
-      <!-- Contenedor de resultados -->
-      <div id="resultado-contenedor" class="flex flex-col gap-4 mb-4">
-        <!-- Resultados renderizados dinámicamente -->
-      </div>
+        <!-- Avance: "3 de 10 hechas" con barra; al completar, "Todo pagado" -->
+        <div id="res-progreso" class="hidden mt-5">
+          <div class="flex items-center justify-between gap-3">
+            <p id="res-progreso-texto" class="flex items-center gap-1.5 text-xs font-medium text-primary-dark" aria-live="polite"></p>
+            <p id="res-progreso-cuenta" class="text-xs tabular-nums text-neutral-mid" aria-hidden="true"></p>
+          </div>
+          <div class="cc-progreso mt-2" aria-hidden="true"><div id="res-progreso-barra" class="cc-progreso-barra"></div></div>
+        </div>
 
-      <!-- Resumen oculto en formato plano -->
-      <textarea id="resumen-copiable" class="hidden text-xs text-neutral-mid bg-transparent outline-none w-full mt-4"></textarea>
-
-      <!-- Toast copiado -->
-      <div id="toast-copiado" class="hidden text-xs text-green-600 text-center mt-2 animate-fade-in">
-        ✅ Resumen copiado al portapapeles
-      </div>
-
-      <!-- Botón volver al inicio -->
-      <div class="flex justify-center mt-8">
-        <button onclick="openResetModal()" class="px-8 py-2 bg-secondary hover:bg-secondary-hover text-white font-bold text-base rounded-full shadow-md transition-all duration-300 transform hover:scale-105 active:scale-95">
-          Volver al inicio
-        </button>
-      </div>
-
-      <!-- Toast visual para mensajes -->
-      <div id="toastResultado" class="fixed bottom-8 left-1/2 transform -translate-x-1/2 bg-primary-dark text-white text-sm font-medium px-6 py-3 rounded-xl shadow-lg hidden transition-opacity duration-300 z-50">
-        ¡Resumen copiado al portapapeles!
-      </div>
-
-      <!-- Modal Confirmación Reinicio -->
-      <div id="resetModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden transition-opacity duration-300">
-        <div class="bg-white rounded-2xl shadow-2xl p-8 w-[90%] max-w-md">
-          <h3 class="text-primary-dark text-xl font-bold mb-3">¿Deseas reiniciar la aplicación?</h3>
-          <p class="text-sm text-neutral-mid mb-6">
-            <span class="font-semibold text-secondary">Perderás todos los datos ingresados.</span>
-            Esta acción no se puede deshacer.
-          </p>
-          <div class="flex justify-end gap-3">
-            <button onclick="closeResetModal()" class="px-5 py-2 text-sm rounded-full bg-neutral-light hover:bg-neutral-mid text-primary-dark font-medium transition-all">Cancelar</button>
-            <button onclick="confirmReset()" class="px-5 py-2 text-sm rounded-full bg-secondary hover:bg-secondary-hover text-white font-semibold transition-all">Sí, reiniciar</button>
+        <!-- Mientras se calcula: filas de esqueleto con la forma del resultado -->
+        <div id="res-cargando" class="mt-6">
+          <p class="sr-only" aria-live="polite">Calculando…</p>
+          <div class="space-y-6" aria-hidden="true">
+            <div>
+              <div class="cc-esqueleto h-3.5 w-28"></div>
+              <div class="mt-3 flex items-center gap-3">
+                <div class="cc-esqueleto h-[22px] w-[22px] rounded-full"></div>
+                <div class="cc-esqueleto h-3 flex-1 max-w-[11rem]"></div>
+                <div class="cc-esqueleto ml-auto h-4 w-16"></div>
+              </div>
+            </div>
+            <div>
+              <div class="cc-esqueleto h-3.5 w-28"></div>
+              <div class="mt-3 flex items-center gap-3">
+                <div class="cc-esqueleto h-[22px] w-[22px] rounded-full"></div>
+                <div class="cc-esqueleto h-3 flex-1 max-w-[11rem]"></div>
+                <div class="cc-esqueleto ml-auto h-4 w-16"></div>
+              </div>
+            </div>
+            <div>
+              <div class="cc-esqueleto h-3.5 w-28"></div>
+              <div class="mt-3 flex items-center gap-3">
+                <div class="cc-esqueleto h-[22px] w-[22px] rounded-full"></div>
+                <div class="cc-esqueleto h-3 flex-1 max-w-[11rem]"></div>
+                <div class="cc-esqueleto ml-auto h-4 w-16"></div>
+              </div>
+            </div>
           </div>
         </div>
+
+        <ul id="res-lista" class="hidden mt-5 -mx-5 sm:-mx-8 divide-y divide-neutral-light border-y border-neutral-light" aria-label="Transferencias"></ul>
+        <div id="res-vacio" class="hidden mt-6 flex items-start gap-3 rounded-xl bg-primary-light px-4 py-4 text-sm leading-relaxed text-primary-dark">
+          <span class="cc-insignia" aria-hidden="true">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none"><path d="M5 10.5l3.2 3.2L15 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <p><span class="font-semibold">Nadie le debe a nadie.</span>
+          Cada uno pagó justo lo suyo, así que no hay nada que transferir.</p>
+        </div>
+        <div id="res-notas" class="hidden mt-4 space-y-1 rounded-xl bg-primary-light px-4 py-3 text-xs leading-relaxed text-neutral-mid"></div>
+        <div id="res-error" class="hidden mt-6 rounded-xl bg-error-light px-4 py-4">
+          <p id="res-error-texto" role="alert" class="text-sm leading-relaxed text-error"></p>
+          <button id="res-reintentar" type="button" class="cc-boton-chico mt-3">Intentar de nuevo</button>
+        </div>
+
+        <div id="res-total-fila" class="hidden mt-4 flex items-baseline justify-between gap-4">
+          <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-mid">Total</p>
+          <p id="res-total" class="text-lg font-semibold text-primary-dark whitespace-nowrap tabular-nums"></p>
+        </div>
+
+        <!-- Solo en celulares que comparten el PDF: por si se quiere guardar en vez de enviar -->
+        <div class="flex justify-end">
+          <button id="res-descargar" type="button" class="hidden cc-tactil mt-1 text-xs font-medium text-primary underline-offset-2 hover:underline">Descargar el PDF</button>
+        </div>
+
+        <!-- Compartir: queda pegado abajo de la pantalla mientras se recorre la lista
+             y se acomoda al final de la tarjeta. El botón grande comparte el PDF en el
+             celular y lo descarga en el computador. -->
+        <div id="res-sensor" aria-hidden="true"></div>
+        <div id="res-acciones" class="hidden cc-barra-acciones" role="group" aria-label="Compartir el resumen">
+          <button id="res-pdf" type="button" class="cc-boton-continuar min-w-0 flex-1 whitespace-nowrap px-4">Descargar PDF</button>
+          <button id="res-imagen" type="button" class="cc-boton-icono" aria-label="Guardar imagen" title="Guardar imagen">
+            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2.2" stroke="currentColor" stroke-width="1.5"/><circle cx="7.5" cy="8.3" r="1.4" stroke="currentColor" stroke-width="1.3"/><path d="M3.6 14.2l3.9-3.7 2.8 2.6 2-1.9 4 3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Imagen</span>
+          </button>
+          <button id="res-copiar" type="button" class="cc-boton-icono" aria-label="Copiar texto para WhatsApp" title="Copiar texto para WhatsApp">
+            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M13 7V5.2A2.2 2.2 0 0 0 10.8 3H5.2A2.2 2.2 0 0 0 3 5.2v5.6A2.2 2.2 0 0 0 5.2 13H7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span>Copiar</span>
+          </button>
+        </div>
       </div>
-    </div>
+
+      <div class="mt-6 flex justify-center">
+        <button id="res-reiniciar" type="button" class="cc-tactil text-sm text-neutral-mid underline-offset-2 hover:text-primary-dark hover:underline">
+          Empezar de nuevo
+        </button>
+      </div>
+    </section>
 
 
 

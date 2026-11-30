@@ -7,11 +7,12 @@
 // En el código se le sigue llamando "tope" (topesReparto en stateManager.js).
 import { participantsList, gastosList, topesReparto } from './stateManager.js';
 import { formatearPesos, formatearDigitos, enlazarCampoMonto, montoDesdeTexto, plural, unirLista } from './format.js';
-import { h, icono, mostrarMensaje, mostrarAviso, enfocarCampo } from './ui.js';
+import { h, icono, mostrarMensaje, mostrarAviso, enfocarCampo, barraFlotante } from './ui.js';
 import { calcularReparto } from './calculos.js';
 import { transicionarLista, girarFlecha, preferirMenosMovimiento } from './animaciones.js';
 
 let el = {};
+let revisarBarra = () => {};
 const filasAbiertas = new Set();
 // Persona cuyo máximo se está editando ('' si ninguna).
 const edicion = { persona: '' };
@@ -38,6 +39,8 @@ export function initPasoReparto({ alContinuar, alVolver }) {
     total: document.getElementById('r-total'),
     aviso: document.getElementById('r-aviso'),
     continuar: document.getElementById('r-continuar'),
+    barra: document.getElementById('r-barra'),
+    sensor: document.getElementById('r-sensor'),
     volver: document.getElementById('r-volver')
   };
 
@@ -56,6 +59,10 @@ export function initPasoReparto({ alContinuar, alVolver }) {
     }
   });
 
+  // Total y Continuar quedan a mano mientras se recorre la lista. Mientras se
+  // edita un máximo, la barra no flota (en el celular el teclado ya ocupa espacio).
+  revisarBarra = barraFlotante(el.barra, el.sensor, { puedeFlotar: () => el.editor.classList.contains('hidden') });
+
   el.volver.addEventListener('click', alVolver);
   el.continuar.addEventListener('click', () => {
     if (!repartoActual().valido) return;
@@ -67,6 +74,7 @@ export function mostrarPasoReparto() {
   limpiarTopesHuerfanos();
   if (edicion.persona && !participantsList.some((p) => p.nombre === edicion.persona)) edicion.persona = '';
   render();
+  revisarBarra();
 }
 
 export function repartoEsValido() {
@@ -323,6 +331,18 @@ function alternarFila(nombre) {
   fila?.querySelector('.cc-fila-cabecera')?.focus({ preventScroll: true });
 }
 
+// Cada gasto se muestra redondeado por separado, pero la cuota se redondea una
+// sola vez sobre el total exacto: si difieren en algunos pesos, se muestra.
+function filaRedondeo(persona) {
+  const sumaDetalle = persona.detalle.reduce((suma, item) => suma + item.monto, 0);
+  const diferencia = persona.base - sumaDetalle;
+  if (!diferencia) return null;
+  return h('li', { class: 'flex justify-between gap-3 text-xs' },
+    h('span', { class: 'text-neutral-mid' }, 'Ajuste por redondeo'),
+    h('span', { class: 'shrink-0 text-neutral-mid' },
+      `${diferencia > 0 ? '+' : '−'}${formatearPesos(Math.abs(diferencia))}`));
+}
+
 function detallePersona(persona, idDetalle, tieneMaximo, conMaximo) {
   const otrosConMaximo = conMaximo.filter((n) => n !== persona.nombre);
   const editando = edicion.persona === persona.nombre;
@@ -337,7 +357,8 @@ function detallePersona(persona, idDetalle, tieneMaximo, conMaximo) {
         h('li', { class: 'flex justify-between gap-3' },
           h('span', { class: 'min-w-0 truncate text-neutral-mid' }, item.gasto),
           h('span', { class: 'shrink-0 text-primary-dark' }, formatearPesos(item.monto)))
-      )
+      ),
+      filaRedondeo(persona)
     ),
     persona.delta > 0 && otrosConMaximo.length
       ? h('p', { class: 'mt-2 text-xs text-neutral-mid' },

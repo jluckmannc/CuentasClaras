@@ -89,6 +89,37 @@ export function mostrarMensaje(elemento, texto) {
   elemento.classList.toggle('cc-mensaje-visible', Boolean(texto));
 }
 
+// --- Barra de acciones pegada abajo (pasos 3 y 4) ---------------------------
+// La barra es `position: sticky` (ver .cc-barra-acciones). Esto solo decide si
+// "flota" (translúcida, con sombra) o si ya descansa al final de la tarjeta.
+// `sensor` es un elemento vacío justo antes de la barra: marca dónde quedaría.
+// Si `puedeFlotar()` es false (por ejemplo, mientras se escribe en un campo),
+// la barra se queda quieta en su lugar para no ocupar espacio sobre el teclado.
+// Devuelve una función para pedir una revisión (se agrupa por cuadro).
+export function barraFlotante(barra, sensor, { puedeFlotar = () => true } = {}) {
+  let pendiente = false;
+  const revisar = () => {
+    const visible = barra.getClientRects().length > 0;
+    const quieta = visible && !puedeFlotar();
+    const posicionNatural = sensor.getBoundingClientRect().top + barra.offsetHeight;
+    barra.classList.toggle('cc-barra-quieta', quieta);
+    barra.classList.toggle('cc-barra-flotando', visible && !quieta && posicionNatural > window.innerHeight + 1);
+  };
+  const programar = () => {
+    if (pendiente) return;
+    pendiente = true;
+    requestAnimationFrame(() => {
+      pendiente = false;
+      revisar();
+    });
+  };
+  window.addEventListener('scroll', programar, { passive: true });
+  window.addEventListener('resize', programar);
+  // La tarjeta cambia de alto al abrir filas, animar, etc.
+  if (window.ResizeObserver && barra.parentElement) new ResizeObserver(programar).observe(barra.parentElement);
+  return programar;
+}
+
 // --- Aviso inferior (toast), con acción opcional "Deshacer" ----------------
 let temporizadorAviso = null;
 

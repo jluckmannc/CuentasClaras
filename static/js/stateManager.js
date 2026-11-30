@@ -5,6 +5,8 @@
 //   su pareja y dos hijos tiene cupos: 4.
 // gastosList: [{ expense_name, expense_amount, tip_enabled, tip_percentage, payer, participants }]
 // topesReparto: { [nombre]: montoMaximo }  (paso 3, "paga como máximo")
+import { leerGuardado } from './guardado.js';
+
 export const participantsList = [];
 export const gastosList = [];
 export const topesReparto = {};
@@ -18,7 +20,7 @@ const DEEP_WIZARD_STEPS = ['#paso2', '#paso3', '#paso4'];
 // - 'grupo-5'
 // - 'topes'
 // - 'familia'   (alguien paga por varias personas)
-const DEFAULT_WIZARD_DEMO_SCENARIO = 'topes';
+const DEFAULT_WIZARD_DEMO_SCENARIO = 'grupo-grande';
 
 const DEMO_SCENARIOS = {
   familia: {
@@ -239,4 +241,19 @@ export const wizardDemoActive =
 
 if (wizardDemoActive) {
   seedWizardDemoData();
+}
+
+// Reemplaza el estado por datos guardados (ver guardado.js).
+export function cargarDatos({ participantes = [], gastos = [], topes = {} }) {
+  participantsList.splice(0, participantsList.length, ...participantes.map((p) => ({ cupos: 1, ...p })));
+  gastosList.splice(0, gastosList.length, ...gastos.map((g) => ({ ...g, participants: [...g.participants] })));
+  Object.keys(topesReparto).forEach((nombre) => delete topesReparto[nombre]);
+  Object.assign(topesReparto, topes);
+}
+
+// Si se recarga el Resultado de una sesión real, se recupera lo último guardado
+// en este dispositivo (así no se pierden las transferencias marcadas).
+if (isReloadOfRealSession && wizardHistoryState?.paso === 4 && window.location.hash === '#paso4') {
+  const guardado = leerGuardado(false);
+  if (guardado) cargarDatos(guardado.datos);
 }

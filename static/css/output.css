@@ -1690,6 +1690,364 @@ video {
   background-color: rgb(255 123 107 / 0.1);
 }
 
+/* Paso 4: transferencias que se marcan como hechas */
+
+.cc-transferencia {
+  margin-left: -0.5rem;
+  margin-right: -0.5rem;
+  display: flex;
+  width: calc(100% + 1rem);
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 0.5rem;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+  text-align: left;
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-backdrop-filter;
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-backdrop-filter;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cc-transferencia:hover {
+    background-color: rgb(241 246 251 / 0.6);
+  }
+}
+
+.cc-transferencia:focus {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.cc-transferencia:focus-visible {
+  --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
+  --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);
+  box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
+  --tw-ring-color: rgb(0 119 255 / 0.4);
+}
+
+.cc-transferencia:active {
+  --tw-scale-x: 0.985;
+  --tw-scale-y: 0.985;
+  transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
+  --tw-bg-opacity: 1;
+  background-color: rgb(241 246 251 / var(--tw-bg-opacity, 1));
+}
+
+.cc-transferencia-marca {
+  display: flex;
+  height: 22px;
+  width: 22px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border-width: 2px;
+  border-color: rgb(108 117 125 / 0.4);
+  --tw-bg-opacity: 1;
+  background-color: rgb(255 255 255 / var(--tw-bg-opacity, 1));
+  --tw-text-opacity: 1;
+  color: rgb(255 255 255 / var(--tw-text-opacity, 1));
+  transition: background-color 200ms, border-color 200ms;
+}
+
+/* El ticket se dibuja al marcar (y se borra al desmarcar). */
+
+.cc-transferencia-marca path {
+  stroke-dasharray: 15;
+  stroke-dashoffset: 15;
+  transition: stroke-dashoffset 220ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.cc-transferencia[aria-pressed='true'] .cc-transferencia-marca {
+  --tw-border-opacity: 1;
+  border-color: rgb(10 37 64 / var(--tw-border-opacity, 1));
+  --tw-bg-opacity: 1;
+  background-color: rgb(10 37 64 / var(--tw-bg-opacity, 1));
+}
+
+.cc-transferencia[aria-pressed='true'] .cc-transferencia-marca path {
+  stroke-dashoffset: 0;
+  transition-delay: 90ms;
+}
+
+/* Tachado que se traza de izquierda a derecha (text-decoration no se puede animar). */
+
+.cc-tachado {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 58%;
+  background-size: 0% 1.5px;
+  transition: background-size 320ms cubic-bezier(0.32, 0.72, 0, 1), color 200ms;
+}
+
+.cc-transferencia[aria-pressed='true'] .cc-tachado {
+  background-size: 100% 1.5px;
+}
+
+.cc-transferencia[aria-pressed='true'] .cc-tachado,
+  .cc-transferencia[aria-pressed='true'] .cc-tachado * {
+  --tw-text-opacity: 1;
+  color: rgb(108 117 125 / var(--tw-text-opacity, 1));
+}
+
+.cc-deudor {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+  --tw-text-opacity: 1;
+  color: rgb(10 37 64 / var(--tw-text-opacity, 1));
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 200ms;
+}
+
+.cc-deudor-listo {
+  --tw-text-opacity: 1;
+  color: rgb(108 117 125 / var(--tw-text-opacity, 1));
+}
+
+/* Pasos 3 y 4: barra de acciones. Pegada abajo mientras se recorre la lista
+     (con material translúcido y sombra); al final, parte de la tarjeta.
+     El JS está en barraFlotante() de ui.js. */
+
+.cc-barra-acciones {
+  position: sticky;
+  bottom: 0px;
+  z-index: 10;
+  margin-left: -1.25rem;
+  margin-right: -1.25rem;
+  margin-bottom: -1.25rem;
+  margin-top: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom-right-radius: 1rem;
+  border-bottom-left-radius: 1rem;
+  border-top-width: 1px;
+  --tw-border-opacity: 1;
+  border-color: rgb(224 224 224 / var(--tw-border-opacity, 1));
+  --tw-bg-opacity: 1;
+  background-color: rgb(255 255 255 / var(--tw-bg-opacity, 1));
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+  padding-bottom: 1.25rem;
+  padding-top: 1rem;
+}
+
+@media (min-width: 640px) {
+  .cc-barra-acciones {
+    margin-left: -2rem;
+    margin-right: -2rem;
+    margin-bottom: -2rem;
+    padding-left: 2rem;
+    padding-right: 2rem;
+    padding-bottom: 2rem;
+    padding-top: 1.25rem;
+  }
+}
+
+.cc-barra-acciones {
+  transition: box-shadow 200ms, background-color 200ms, padding 200ms;
+}
+
+.cc-barra-flotando {
+  background-color: rgb(255 255 255 / 0.9);
+  padding-bottom: 0.75rem;
+  padding-top: 0.75rem;
+  --tw-shadow: 0 -10px 30px -14px rgba(10,37,64,0.35);
+  --tw-shadow-colored: 0 -10px 30px -14px var(--tw-shadow-color);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+
+@media (min-width: 640px) {
+  .cc-barra-flotando {
+    padding-bottom: 1rem;
+    padding-top: 1rem;
+  }
+}
+
+.cc-barra-flotando {
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  backdrop-filter: saturate(180%) blur(16px);
+}
+
+.cc-boton-icono {
+  display: inline-flex;
+  height: 2.75rem;
+  min-width: 3.75rem;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  border-radius: 0.5rem;
+  border-width: 1px;
+  --tw-border-opacity: 1;
+  border-color: rgb(224 224 224 / var(--tw-border-opacity, 1));
+  --tw-bg-opacity: 1;
+  background-color: rgb(255 255 255 / var(--tw-bg-opacity, 1));
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  --tw-text-opacity: 1;
+  color: rgb(10 37 64 / var(--tw-text-opacity, 1));
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-backdrop-filter;
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-backdrop-filter;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cc-boton-icono:hover {
+    border-color: rgb(0 119 255 / 0.3);
+    --tw-bg-opacity: 1;
+    background-color: rgb(241 246 251 / var(--tw-bg-opacity, 1));
+  }
+}
+
+.cc-boton-icono:focus {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.cc-boton-icono:focus-visible {
+  --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
+  --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);
+  box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
+  --tw-ring-color: rgb(0 119 255 / 0.4);
+}
+
+.cc-boton-icono:active {
+  --tw-scale-x: 0.95;
+  --tw-scale-y: 0.95;
+  transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
+}
+
+.cc-boton-icono:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+@media (min-width: 640px) {
+  .cc-boton-icono {
+    min-width: 4.25rem;
+  }
+}
+
+/* Mientras se escribe en un campo de la tarjeta, la barra se queda en su lugar. */
+
+.cc-barra-quieta {
+  position: relative;
+}
+
+/* Con la barra flotando, el aviso inferior sube para no taparla. */
+
+body:has(section:not(.hidden) .cc-barra-flotando) .cc-aviso {
+  bottom: 5.5rem;
+}
+
+/* Barra de avance del paso 4 */
+
+.cc-progreso {
+  height: 0.375rem;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 9999px;
+  --tw-bg-opacity: 1;
+  background-color: rgb(224 224 224 / var(--tw-bg-opacity, 1));
+}
+
+.cc-progreso-barra {
+  height: 100%;
+  width: 0px;
+  border-radius: 9999px;
+  --tw-bg-opacity: 1;
+  background-color: rgb(10 37 64 / var(--tw-bg-opacity, 1));
+  transition: width 500ms cubic-bezier(0.32, 0.72, 0, 1), background-color 300ms;
+}
+
+.cc-progreso-completo .cc-progreso-barra {
+  --tw-bg-opacity: 1;
+  background-color: rgb(72 202 228 / var(--tw-bg-opacity, 1));
+}
+
+/* Círculo con ticket (todo pagado, nadie debe) */
+
+.cc-insignia {
+  display: flex;
+  height: 1.25rem;
+  width: 1.25rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  --tw-bg-opacity: 1;
+  background-color: rgb(72 202 228 / var(--tw-bg-opacity, 1));
+  --tw-text-opacity: 1;
+  color: rgb(255 255 255 / var(--tw-text-opacity, 1));
+}
+
+/* Esqueleto mientras se calcula */
+
+.cc-esqueleto {
+  border-radius: 9999px;
+  background-color: rgb(224 224 224 / 0.7);
+  animation: cc-pulso 1.4s ease-in-out infinite;
+}
+
+@keyframes cc-pulso {
+  0%, 100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Botón ocupado (preparando el PDF o la imagen) */
+
+.cc-girando {
+  display: inline-block;
+  height: 1rem;
+  width: 1rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border-width: 2px;
+  border-color: currentColor;
+  border-right-color: transparent;
+  animation: cc-giro 700ms linear infinite;
+}
+
+@keyframes cc-giro {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-esqueleto,
+    .cc-girando {
+    animation-duration: 2.4s;
+  }
+
+  .cc-tachado,
+    .cc-progreso-barra,
+    .cc-transferencia-marca path {
+    transition-duration: 0ms;
+  }
+}
+
 /* Aviso inferior */
 
 .cc-aviso {
@@ -1772,24 +2130,24 @@ video {
   position: relative;
 }
 
+.sticky {
+  position: sticky;
+}
+
 .inset-0 {
   inset: 0px;
 }
 
-.bottom-8 {
-  bottom: 2rem;
+.-left-\[9999px\] {
+  left: -9999px;
 }
 
-.left-1\/2 {
-  left: 50%;
+.top-0 {
+  top: 0px;
 }
 
 .z-10 {
   z-index: 10;
-}
-
-.z-50 {
-  z-index: 50;
 }
 
 .z-\[60\] {
@@ -1812,6 +2170,11 @@ video {
 .mx-auto {
   margin-left: auto;
   margin-right: auto;
+}
+
+.my-0\.5 {
+  margin-top: 0.125rem;
+  margin-bottom: 0.125rem;
 }
 
 .\!mb-0 {
@@ -1854,6 +2217,10 @@ video {
   margin-bottom: 1rem;
 }
 
+.mb-5 {
+  margin-bottom: 1.25rem;
+}
+
 .mb-6 {
   margin-bottom: 1.5rem;
 }
@@ -1878,8 +2245,8 @@ video {
   margin-left: 1.5rem;
 }
 
-.mr-2 {
-  margin-right: 0.5rem;
+.ml-auto {
+  margin-left: auto;
 }
 
 .mt-0\.5 {
@@ -1970,6 +2337,10 @@ video {
   height: 5rem;
 }
 
+.h-3 {
+  height: 0.75rem;
+}
+
 .h-3\.5 {
   height: 0.875rem;
 }
@@ -1998,6 +2369,10 @@ video {
   height: 2.25rem;
 }
 
+.h-\[22px\] {
+  height: 22px;
+}
+
 .h-\[2px\] {
   height: 2px;
 }
@@ -2012,6 +2387,10 @@ video {
 
 .max-h-\[300px\] {
   max-height: 300px;
+}
+
+.min-h-0 {
+  min-height: 0px;
 }
 
 .min-h-\[1\.25rem\] {
@@ -2050,6 +2429,14 @@ video {
   width: 4rem;
 }
 
+.w-28 {
+  width: 7rem;
+}
+
+.w-3 {
+  width: 0.75rem;
+}
+
 .w-3\.5 {
   width: 0.875rem;
 }
@@ -2078,12 +2465,12 @@ video {
   width: 2rem;
 }
 
-.w-\[5\.5rem\] {
-  width: 5.5rem;
+.w-\[22px\] {
+  width: 22px;
 }
 
-.w-\[90\%\] {
-  width: 90%;
+.w-\[5\.5rem\] {
+  width: 5.5rem;
 }
 
 .w-full {
@@ -2122,6 +2509,10 @@ video {
   max-width: 80rem;
 }
 
+.max-w-\[11rem\] {
+  max-width: 11rem;
+}
+
 .max-w-md {
   max-width: 28rem;
 }
@@ -2140,11 +2531,6 @@ video {
 
 .shrink-0 {
   flex-shrink: 0;
-}
-
-.-translate-x-1\/2 {
-  --tw-translate-x: -50%;
-  transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
 }
 
 .translate-y-0 {
@@ -2180,14 +2566,6 @@ video {
   resize: both;
 }
 
-.list-inside {
-  list-style-position: inside;
-}
-
-.list-disc {
-  list-style-type: disc;
-}
-
 .grid-cols-1 {
   grid-template-columns: repeat(1, minmax(0, 1fr));
 }
@@ -2220,6 +2598,10 @@ video {
   align-items: baseline;
 }
 
+.items-stretch {
+  align-items: stretch;
+}
+
 .justify-start {
   justify-content: flex-start;
 }
@@ -2236,8 +2618,8 @@ video {
   justify-content: space-between;
 }
 
-.gap-1 {
-  gap: 0.25rem;
+.gap-0 {
+  gap: 0px;
 }
 
 .gap-1\.5 {
@@ -2404,6 +2786,11 @@ video {
   background-color: rgb(0 0 0 / 0.5);
 }
 
+.bg-error-light {
+  --tw-bg-opacity: 1;
+  background-color: rgb(253 236 234 / var(--tw-bg-opacity, 1));
+}
+
 .bg-neutral-light {
   --tw-bg-opacity: 1;
   background-color: rgb(224 224 224 / var(--tw-bg-opacity, 1));
@@ -2558,6 +2945,11 @@ video {
   padding-bottom: 0.75rem;
 }
 
+.py-4 {
+  padding-top: 1rem;
+  padding-bottom: 1rem;
+}
+
 .py-6 {
   padding-top: 1.5rem;
   padding-bottom: 1.5rem;
@@ -2589,10 +2981,6 @@ video {
 
 .pr-3 {
   padding-right: 0.75rem;
-}
-
-.pt-0 {
-  padding-top: 0px;
 }
 
 .pt-10 {
@@ -2628,10 +3016,6 @@ video {
 }
 
 .font-input {
-  font-family: Poppins, sans-serif;
-}
-
-.font-title {
   font-family: Poppins, sans-serif;
 }
 
@@ -2702,12 +3086,21 @@ video {
   text-transform: uppercase;
 }
 
+.tabular-nums {
+  --tw-numeric-spacing: tabular-nums;
+  font-variant-numeric: var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction);
+}
+
 .leading-none {
   line-height: 1;
 }
 
 .leading-relaxed {
   line-height: 1.625;
+}
+
+.leading-snug {
+  line-height: 1.375;
 }
 
 .leading-tight {
@@ -2747,11 +3140,6 @@ video {
 .text-gray-400 {
   --tw-text-opacity: 1;
   color: rgb(156 163 175 / var(--tw-text-opacity, 1));
-}
-
-.text-green-600 {
-  --tw-text-opacity: 1;
-  color: rgb(22 163 74 / var(--tw-text-opacity, 1));
 }
 
 .text-neutral {
@@ -2804,14 +3192,6 @@ video {
   text-underline-offset: 2px;
 }
 
-.opacity-0 {
-  opacity: 0;
-}
-
-.opacity-100 {
-  opacity: 1;
-}
-
 .opacity-80 {
   opacity: 0.8;
 }
@@ -2819,12 +3199,6 @@ video {
 .shadow {
   --tw-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
   --tw-shadow-colored: 0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color);
-  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-}
-
-.shadow-2xl {
-  --tw-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
-  --tw-shadow-colored: 0 25px 50px -12px var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
@@ -2850,11 +3224,6 @@ video {
   --tw-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
   --tw-shadow-colored: 0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-}
-
-.outline-none {
-  outline: 2px solid transparent;
-  outline-offset: 2px;
 }
 
 .ring-4 {
@@ -3037,6 +3406,10 @@ video {
   }
 }
 
+.empty\:hidden:empty {
+  display: none;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .hover\:-translate-y-1:hover {
     --tw-translate-y: -0.25rem;
@@ -3081,11 +3454,6 @@ video {
   .hover\:bg-white:hover {
     --tw-bg-opacity: 1;
     background-color: rgb(255 255 255 / var(--tw-bg-opacity, 1));
-  }
-
-  .hover\:text-primary:hover {
-    --tw-text-opacity: 1;
-    color: rgb(0 119 255 / var(--tw-text-opacity, 1));
   }
 
   .hover\:text-primary-dark:hover {
@@ -3241,6 +3609,11 @@ video {
     padding-right: 1.5rem;
   }
 
+  .sm\:px-8 {
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+
   .sm\:py-24 {
     padding-top: 6rem;
     padding-bottom: 6rem;
@@ -3343,11 +3716,6 @@ video {
     padding-right: 1.5rem;
   }
 
-  .md\:px-8 {
-    padding-left: 2rem;
-    padding-right: 2rem;
-  }
-
   .md\:py-20 {
     padding-top: 5rem;
     padding-bottom: 5rem;
@@ -3356,10 +3724,6 @@ video {
   .md\:py-24 {
     padding-top: 6rem;
     padding-bottom: 6rem;
-  }
-
-  .md\:pt-0 {
-    padding-top: 0px;
   }
 
   .md\:pt-10 {
@@ -3399,4 +3763,8 @@ video {
     padding-left: 2rem;
     padding-right: 2rem;
   }
+}
+
+.\[\&\:not\(\:empty\)\]\:mb-3:not(:empty) {
+  margin-bottom: 0.75rem;
 }

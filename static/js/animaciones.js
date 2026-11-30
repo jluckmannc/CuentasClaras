@@ -160,6 +160,35 @@ export function transicionarLista(contenedor, cambio, { modo = 'alto', selector 
   return Promise.all(animaciones);
 }
 
+// Elementos que llegan en orden (un resultado recién calculado): suben un poco
+// y aparecen uno tras otro. El escalonado se corta en `maximo` para que una
+// lista larga no se demore.
+export function entrarEnCascada(elementos, { escalonado = 45, maximo = 8 } = {}) {
+  const lista = [].concat(elementos).filter(visible);
+  if (preferirMenosMovimiento()) {
+    return Promise.all(lista.map((e) => animar(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' })));
+  }
+  return Promise.all(
+    lista.map((e, i) =>
+      animar(e, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], {
+        duration: 380,
+        delay: Math.min(i, maximo) * escalonado,
+        fill: 'backwards'
+      })
+    )
+  );
+}
+
+// Pequeño latido que confirma un toque (por ejemplo, al marcar algo como hecho).
+export function latir(elemento, { escala = 1.18 } = {}) {
+  if (!visible(elemento) || preferirMenosMovimiento()) return Promise.resolve();
+  return animar(
+    elemento,
+    [{ transform: 'scale(1)' }, { transform: `scale(${escala})`, offset: 0.4 }, { transform: 'scale(1)' }],
+    { duration: 360 }
+  );
+}
+
 // Encoge un elemento hasta desaparecer (alto y opacidad a 0). Lo que está
 // debajo sube suave. Devuelve una función para limpiar después de quitarlo.
 export async function colapsar(elemento) {

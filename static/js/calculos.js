@@ -8,12 +8,16 @@
 //    = 5 cuotas de $6.000 -> Pedro $18.000, Ana $6.000, Luis $6.000.
 // 3. Topes: quien tiene tope paga como máximo ese monto. La diferencia se reparte
 //    entre el resto del grupo en proporción a lo que ya le tocaba a cada uno.
-// 4. Todo se trabaja en pesos enteros; los restos de la división se asignan con
-//    el método del resto mayor para que las sumas cuadren exactamente.
+// 4. Todo se trabaja en pesos enteros con aritmética exacta. Lo que le toca a
+//    cada uno en todos los gastos se suma como fracción exacta y se redondea una
+//    sola vez al final (método del resto mayor; empate: el que va primero). Así
+//    nadie queda a $1 o más del monto exacto y las sumas cuadran. El detalle por
+//    gasto se redondea gasto a gasto y puede diferir en algunos pesos del total.
 //
-// Importante: el backend (/procesar-gastos/) todavía divide en partes iguales y
-// no conoce cupos ni topes. Estas reglas deben replicarse allá antes de usarlas
-// en el resultado final.
+// El backend replica exactamente estas reglas en
+// applications/balances/calculators.py y es quien calcula el resultado final
+// (paso 4). Si cambias una regla aquí, cámbiala allá y agrega el caso a
+// applications/balances/casos_reparto.json (lo usan las pruebas).
 
 export const PROPINAS_SUGERIDAS = [5, 10, 15, 20];
 export const PROPINA_PREDETERMINADA = 10;
@@ -46,24 +50,35 @@ function mapaCupos(participantes) {
 }
 
 // Reparte un total entero en partes proporcionales a `pesos`, devolviendo
-// enteros que suman exactamente `total`.
+// enteros que suman exactamente `total`. Usa aritmética exacta (BigInt) para
+// que el resultado sea idéntico al del backend (calculators.repartir_entero):
+// el resto se asigna a los restos más grandes y, en empate, al que va primero.
+// `pesos` pueden ser números enteros o BigInt.
+const aBigInt = (valor) => (typeof valor === 'bigint' ? valor : BigInt(Math.round(Number(valor) || 0)));
+
 export function repartirEntero(total, pesos) {
-  const sumaPesos = pesos.reduce((suma, peso) => suma + peso, 0);
-  if (sumaPesos <= 0 || total <= 0) return pesos.map(() => 0);
+  const pesosExactos = pesos.map(aBigInt);
+  const S = pesosExactos.reduce((suma, peso) => suma + peso, 0n);
+  const totalEntero = Math.round(Number(total) || 0);
+  if (S <= 0n || totalEntero <= 0) return pesos.map(() => 0);
 
-  const exactos = pesos.map((peso) => (total * peso) / sumaPesos);
-  const enteros = exactos.map(Math.floor);
-  let resto = total - enteros.reduce((suma, valor) => suma + valor, 0);
+  const T = BigInt(totalEntero);
+  const partes = [];
+  const restos = [];
 
-  const orden = exactos
-    .map((valor, indice) => ({ indice, fraccion: valor - Math.floor(valor) }))
-    .sort((a, b) => b.fraccion - a.fraccion || a.indice - b.indice);
+  pesosExactos.forEach((peso, indice) => {
+    const producto = T * peso;
+    partes.push(Number(producto / S));
+    restos.push({ resto: producto % S, indice });
+  });
 
-  for (let i = 0; resto > 0 && i < orden.length; i += 1, resto -= 1) {
-    enteros[orden[i].indice] += 1;
+  const faltan = totalEntero - partes.reduce((suma, valor) => suma + valor, 0);
+  restos.sort((a, b) => (a.resto === b.resto ? a.indice - b.indice : b.resto > a.resto ? 1 : -1));
+  for (let i = 0; i < faltan; i += 1) {
+    partes[restos[i].indice] += 1;
   }
 
-  return enteros;
+  return partes;
 }
 
 // Cuánto le toca a cada participante de un gasto.
@@ -76,86 +91,105 @@ export function dividirGasto(gasto, participantes) {
   return nombres.map((nombre, i) => ({ nombre, cupos: pesos[i], monto: montos[i] }));
 }
 
+const mcd = (a, b) => (b === 0n ? a : mcd(b, a % b));
+const mcm = (a, b) => (a / mcd(a, b)) * b;
+
 // Cuota de cada persona antes de topes, con el detalle por gasto.
+// `peso` es la cuota exacta multiplicada por un denominador común (BigInt):
+// la parte exacta en un gasto es monto * cupos / suma_cupos.
 export function calcularCuotas(participantes, gastos) {
   const personas = new Map(
-    participantes.map((p) => [p.nombre, { nombre: p.nombre, cupos: cuposDe(p), base: 0, detalle: [] }])
+    participantes.map((p) => [p.nombre, { nombre: p.nombre, cupos: cuposDe(p), base: 0, peso: 0n, detalle: [] }])
   );
 
-  gastos.forEach((gasto, indice) => {
-    dividirGasto(gasto, participantes).forEach(({ nombre, monto }) => {
+  const divisiones = gastos.map((gasto, indice) => {
+    const partes = dividirGasto(gasto, participantes);
+    partes.forEach(({ nombre }) => {
       if (!personas.has(nombre)) {
-        personas.set(nombre, { nombre, cupos: 1, base: 0, detalle: [] });
+        personas.set(nombre, { nombre, cupos: 1, base: 0, peso: 0n, detalle: [] });
       }
-      const persona = personas.get(nombre);
-      persona.base += monto;
-      persona.detalle.push({ indice, gasto: gasto.expense_name, monto });
+    });
+    const sumaCupos = BigInt(partes.reduce((suma, parte) => suma + parte.cupos, 0));
+    return { gasto, indice, partes, sumaCupos };
+  });
+  const comun = divisiones.reduce((acc, d) => (d.sumaCupos > 0n ? mcm(acc, d.sumaCupos) : acc), 1n);
+
+  divisiones.forEach(({ gasto, indice, partes, sumaCupos }) => {
+    const monto = BigInt(totalDe(gasto));
+    partes.forEach((parte) => {
+      const persona = personas.get(parte.nombre);
+      persona.peso += monto * BigInt(parte.cupos) * (comun / sumaCupos);
+      persona.detalle.push({ indice, gasto: gasto.expense_name, monto: parte.monto });
     });
   });
 
+  // Se redondea una sola vez, sobre el total de cada persona.
   const total = gastos.reduce((suma, gasto) => suma + totalDe(gasto), 0);
-  return { total, personas: [...personas.values()] };
+  const lista = [...personas.values()];
+  repartirEntero(total, lista.map((p) => p.peso)).forEach((monto, i) => {
+    lista[i].base = monto;
+  });
+  return { total, personas: lista };
 }
 
-// Aplica los topes sobre las cuotas base.
+// Aplica los topes sobre las cuotas base. Quien tiene tope menor a lo que le
+// tocaría queda fijo en su tope; el resto se reparte entre los demás en
+// proporción a su cuota base exacta (`peso`), repitiendo hasta que nadie más
+// supere su tope.
+// Mismo algoritmo y misma aritmética exacta que calculators._aplicar_topes.
 export function aplicarTopes(personas, topes = {}) {
-  const total = personas.reduce((suma, p) => suma + p.base, 0);
-  const montos = new Map(personas.map((p) => [p.nombre, p.base]));
-  const fijados = new Set();
+  const sumar = (valores) => valores.reduce((suma, valor) => suma + valor, 0);
+  const topeDe = (p) => {
+    const tope = topes[p.nombre];
+    return tope === undefined || tope === null ? null : Math.round(Number(tope) || 0);
+  };
 
-  for (let vuelta = 0; vuelta <= personas.length; vuelta += 1) {
-    let exceso = 0;
+  const total = sumar(personas.map((p) => p.base));
+  const fijados = new Map();
+  let receptores = [];
 
-    personas.forEach((p) => {
-      const tope = topes[p.nombre];
-      if (tope === undefined || tope === null || fijados.has(p.nombre)) return;
-      if (montos.get(p.nombre) > tope) {
-        exceso += montos.get(p.nombre) - tope;
-        montos.set(p.nombre, tope);
-        fijados.add(p.nombre);
+  for (;;) {
+    receptores = personas.filter((p) => !fijados.has(p.nombre) && p.peso > 0n);
+    const restante = total - sumar([...fijados.values()]);
+    const sumaPesos = receptores.reduce((suma, p) => suma + p.peso, 0n);
+
+    if (!receptores.length) {
+      if (restante > 0) {
+        return {
+          valido: false,
+          motivo: 'No queda nadie sin tope para cubrir la diferencia.',
+          personas: personas.map((p) => ({ ...p, monto: p.base, delta: 0, tope: topes[p.nombre] ?? null, conTope: false }))
+        };
       }
-    });
-
-    if (exceso <= 0.0001) break;
-
-    const receptores = personas.filter((p) => !fijados.has(p.nombre) && p.base > 0);
-    const sumaBase = receptores.reduce((suma, p) => suma + p.base, 0);
-
-    if (!receptores.length || sumaBase <= 0) {
-      return {
-        valido: false,
-        motivo: 'No queda nadie sin tope para cubrir la diferencia.',
-        personas: personas.map((p) => ({ ...p, monto: p.base, delta: 0, tope: topes[p.nombre] ?? null, conTope: false }))
-      };
+      break;
     }
 
-    receptores.forEach((p) => {
-      montos.set(p.nombre, montos.get(p.nombre) + (exceso * p.base) / sumaBase);
+    // Lo que le tocaría a p ahora es restante * peso / sumaPesos; se compara sin dividir.
+    const nuevos = receptores.filter((p) => {
+      const tope = topeDe(p);
+      return tope !== null && BigInt(tope) * sumaPesos < BigInt(restante) * p.peso;
     });
+    if (!nuevos.length) break;
+    nuevos.forEach((p) => fijados.set(p.nombre, topeDe(p)));
   }
 
-  // Redondeo final: los topes quedan exactos y el resto se ajusta con resto mayor.
-  const finales = personas.map((p) => (fijados.has(p.nombre) ? montos.get(p.nombre) : Math.floor(montos.get(p.nombre))));
-  let resto = Math.round(total - finales.reduce((suma, valor) => suma + valor, 0));
-  const orden = personas
-    .map((p, indice) => ({ indice, fraccion: fijados.has(p.nombre) ? -1 : montos.get(p.nombre) - Math.floor(montos.get(p.nombre)) }))
-    .filter((item) => item.fraccion >= 0)
-    .sort((a, b) => b.fraccion - a.fraccion || a.indice - b.indice);
-
-  for (let i = 0; resto > 0 && orden.length; i = (i + 1) % orden.length, resto -= 1) {
-    finales[orden[i].indice] += 1;
-  }
+  const restante = total - sumar([...fijados.values()]);
+  const montos = receptores.length ? repartirEntero(restante, receptores.map((p) => p.peso)) : [];
+  const porNombre = new Map(receptores.map((p, i) => [p.nombre, montos[i]]));
 
   return {
     valido: true,
     motivo: '',
-    personas: personas.map((p, i) => ({
-      ...p,
-      monto: finales[i],
-      delta: finales[i] - p.base,
-      tope: topes[p.nombre] ?? null,
-      conTope: fijados.has(p.nombre)
-    }))
+    personas: personas.map((p) => {
+      const monto = fijados.has(p.nombre) ? fijados.get(p.nombre) : porNombre.get(p.nombre) ?? 0;
+      return {
+        ...p,
+        monto,
+        delta: monto - p.base,
+        tope: topes[p.nombre] ?? null,
+        conTope: fijados.has(p.nombre)
+      };
+    })
   };
 }
 

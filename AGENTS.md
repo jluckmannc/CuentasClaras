@@ -31,6 +31,7 @@ El proyecto actualmente usa:
 - **Backend:** Django 4.2.
 - **Frontend:** Django Templates + JavaScript vanilla modular.
 - **Estilos:** Tailwind CSS 3 compilado a `static/css/output.css`.
+- **PDF:** fpdf2 (Python), para el resumen del paso 4 con la tipografía Poppins.
 - **Base de datos:** existe `db.sqlite3`, pero la lógica actual funciona principalmente en memoria durante la sesión del navegador.
 - **Idioma del proyecto:** español.
 - **Zona horaria:** `America/Santiago`.
@@ -49,10 +50,15 @@ CuentasClaras/
 │   └── balances/
 │       ├── admin.py
 │       ├── apps.py
+│       ├── calculators.py      # cálculo del reparto y transferencias (funciones puras)
+│       ├── casos_reparto.json  # casos compartidos: backend y calculos.js deben cumplirlos
 │       ├── models.py
+│       ├── pdf.py              # PDF del resumen (fpdf2 + Poppins)
+│       ├── services.py         # arma la respuesta de /procesar-gastos/ y el PDF
 │       ├── tests.py
 │       ├── urls.py
-│       └── views.py
+│       ├── validators.py       # valida el payload
+│       └── views.py            # solo request/response
 ├── cuentasclaras/
 │   ├── settings.py
 │   ├── urls.py
@@ -70,13 +76,15 @@ CuentasClaras/
 │       ├── pasoParticipantes.js  # paso 1
 │       ├── pasoGastos.js         # paso 2
 │       ├── pasoReparto.js        # paso 3
-│       ├── resultRenderer.js     # paso 4 (resultado)
+│       ├── pasoResultado.js      # paso 4 (resultado y compartir)
+│       ├── imagenResultado.js    # paso 4: imagen PNG del resumen (canvas)
+│       ├── guardado.js           # último resultado en localStorage
 │       ├── calculos.js           # cálculo del reparto (funciones puras)
 │       ├── calculadora.js        # calculadora del campo monto
 │       ├── format.js             # formato de montos, nombres y textos
 │       ├── ui.js                 # utilidades de interfaz compartidas
 │       ├── stateManager.js       # estado en memoria + datos demo
-│       └── apiService.js
+│       └── apiService.js         # fetch al backend (CSRF y errores)
 ├── templates/
 │   ├── base.html
 │   ├── balances/
@@ -140,84 +148,47 @@ Cada gasto tiene la forma:
 
 ### Paso 3 — Reparto
 
-El usuario accede a una sección intermedia de reparto antes de calcular el resultado final.
+Muestra cuánto le toca a cada persona (con el detalle por gasto) antes del resultado final, y permite una excepción: "paga como máximo $X" (tope). La diferencia la cubre el resto del grupo en proporción a lo que le toca a cada uno.
 
-Esta etapa está pensada para ajustar condiciones del reparto antes de generar el resumen definitivo.
+En el paso 1 se puede indicar que alguien "paga por más personas" (`cupos`, por ejemplo un papá que paga por su familia): cuenta como esa cantidad de personas en cada gasto donde participa.
 
-La interfaz actual considera:
-
-- pesos o proporciones de pago por participante;
-- límites opcionales de pago;
-- pago estimado;
-- botón de "Recalcular";
-- aviso visual cuando existen cambios pendientes de recalcular.
-
-Importante:
-
-- esta etapa existe actualmente principalmente a nivel de diseño/interfaz;
-- la lógica definitiva de cálculo con pesos y límites aún debe consolidarse antes de modificar el backend;
-- Codex no debe asumir que el backend ya procesa pesos, límites o reparto personalizado si esa lógica no está implementada explícitamente.
+La vista previa la calcula `static/js/calculos.js`; el resultado final lo calcula el backend con las mismas reglas (ver sección 5).
 
 ### Paso 4 — Resultado
 
-El frontend envía los gastos al endpoint:
+El frontend envía los gastos a `POST /procesar-gastos/`. El backend calcula cuánto le toca a cada uno, cuánto pagó, su balance y las transferencias necesarias.
 
-```txt
-POST /procesar-gastos/
-```
+La pantalla es minimalista:
 
-
-
-El backend calcula:
-
-- cuánto debe asumir cada participante;
-- cuánto pagó cada persona;
-- el balance neto individual;
-- las transacciones necesarias para equilibrar el grupo.
-
-El resultado se renderiza agrupado por acreedor, indicando quién debe pagarle a quién.
+- las transferencias se muestran agrupadas por quien paga ("Esteban le transfiere a Camila $21.000");
+- cada transferencia se puede tocar para marcarla como hecha; queda guardado en el dispositivo (`guardado.js`, localStorage) junto con los datos, y se puede retomar desde el paso 1 ("Tu último resumen") o recargando el paso 4;
+- las excepciones (cupos, montos máximos) se explican en una nota (`notas` de la respuesta);
+- si nadie le debe a nadie, se dice así;
+- se comparte como PDF (`POST /exportar-pdf/`, archivo real generado en el servidor), como imagen PNG (generada en el navegador con canvas) o como texto con formato de WhatsApp. En el celular se abre el menú de compartir del sistema; en el computador se descarga.
 
 ---
 
 ## 5. Lógica de cálculo actual
 
-La lógica principal está actualmente en:
+El cálculo está en `applications/balances/calculators.py` (funciones puras, sin Django). `validators.py` revisa el payload, `services.py` arma la respuesta y `views.py` solo maneja request/response.
 
-```txt
-applications/balances/views.py
-```
+Reglas:
 
-Funciones relevantes:
+1. Cada gasto (con la propina ya sumada) se divide entre quienes participaron, contando los `cupos` de cada uno.
+2. Topes: quien tiene tope paga como máximo ese monto; la diferencia la cubre el resto en proporción a su cuota. Se repite hasta que nadie supere su tope. Si no queda nadie sin tope para cubrir la diferencia, el backend responde 400.
+3. Todo es en pesos enteros con aritmética exacta. Lo que le toca a cada uno se suma como fracción exacta en todos los gastos y se redondea una sola vez al final, con el método del resto mayor (empate: el que aparece primero). Nadie queda a $1 o más del monto exacto y las sumas cuadran sin diferencias. El detalle por gasto del paso 3 se redondea gasto a gasto; si difiere del total, se muestra una línea "Ajuste por redondeo".
+4. Balance = pagado − cuota.
+5. Transferencias: primero se emparejan deudas y créditos del mismo monto; luego se cruza siempre la deuda más grande con el crédito más grande.
 
-- `procesar_gasto(...)`
-- `calcular_balances_individuales(...)`
-- `ajustar_balances(...)`
-- `calcular_balances(...)`
-- `agrupar_transacciones(...)`
-- `procesar_gastos(request)`
-
-El algoritmo general es:
-
-1. Para cada gasto, dividir el monto entre sus participantes.
-2. Sumar cuánto debe cada participante.
-3. Sumar cuánto pagó cada pagador.
-4. Calcular balance individual: `pagó - debe`.
-5. Separar deudores y acreedores.
-6. Crear transferencias entre deudores y acreedores hasta equilibrar los balances.
-7. Agrupar las transferencias para mostrarlas de forma clara en el frontend.
+`static/js/calculos.js` replica exactamente las reglas 1 a 3 para la vista previa del paso 3. **Si cambias una regla, cámbiala en ambos archivos y agrega el caso a `casos_reparto.json`.**
 
 ---
 
 ## 6. Regla importante para futuras ampliaciones
 
-Actualmente, `views.py` mezcla:
+`views.py` ya quedó solo como capa request/response; el cálculo, la validación y la respuesta están separados (ver sección 5).
 
-- vistas Django;
-- cálculo de balances;
-- agrupación de resultados;
-- validación básica de request.
-
-Para funcionalidades nuevas, no seguir aumentando indefinidamente `views.py`.
+Para funcionalidades nuevas, no volver a mezclar lógica en `views.py`.
 
 Si se agregan nuevas capacidades de cálculo, validación, historial, monedas, exportación, usuarios, grupos, eventos o persistencia, se recomienda separar responsabilidades progresivamente.
 
@@ -310,7 +281,7 @@ Las tarjetas, botones, chips y modales deben mantener coherencia con el estilo a
 
 ## 9. Convenciones frontend actuales
 
-El wizard se carga desde `static/js/main.js` (un solo `<script type="module">`). Cada paso tiene su módulo y no usa funciones globales en `window`, salvo las que necesita el HTML del paso 4.
+El wizard se carga desde `static/js/main.js` (un solo `<script type="module">`). Cada paso tiene su módulo y no usa funciones globales en `window`.
 
 ### `stateManager.js`
 
@@ -332,24 +303,19 @@ Un módulo por paso. Cada uno exporta `init...()` (eventos, una sola vez) y `mos
 
 ### `calculos.js`
 
-Cálculo del reparto en el navegador, como funciones puras (sin DOM): división por gasto con cupos, propina, topes y redondeo a pesos enteros. Es la referencia que debe replicar el backend.
+Cálculo del reparto en el navegador, como funciones puras (sin DOM): división por gasto con cupos, propina, topes y redondeo a pesos enteros. Es la vista previa del paso 3 y replica exactamente `applications/balances/calculators.py`, que calcula el resultado final.
 
 ### `format.js`, `ui.js`, `calculadora.js`
 
 Formato de montos y nombres; utilidades de interfaz (`h()` para crear DOM seguro, chips, avisos con "Deshacer", diálogo de confirmación); calculadora del campo monto.
 
-### `resultRenderer.js`
+### `pasoResultado.js`, `imagenResultado.js`, `guardado.js`
 
-Responsable de:
-
-- enviar gastos al backend;
-- recibir resultados;
-- renderizar resumen;
-- copiar resumen al portapapeles.
+Paso 4: arma el payload, muestra las transferencias, guarda cuáles están hechas y comparte (PDF, imagen, texto). El PDF se pide apenas llega el resultado para que "Compartir" abra el menú del celular al instante.
 
 ### `apiService.js`
 
-Actualmente existe, pero está prácticamente vacío. Si se agregan más llamadas al backend, este archivo puede convertirse en el lugar adecuado para centralizar `fetch`, manejo de errores y CSRF.
+Centraliza `fetch` al backend (`pedirResultado`, `pedirPdf`), CSRF y mensajes de error.
 
 ---
 
@@ -370,45 +336,64 @@ Cuando se agregue JavaScript nuevo:
 
 ## 11. Contrato de datos frontend → backend
 
-El frontend envía al backend un payload con esta forma:
+El frontend envía al backend un payload con esta forma (`people` y `caps` son opcionales; sin ellos todos cuentan como 1 persona y no hay topes):
 
 ```json
 {
   "expenses": [
     {
       "expense_name": "Cena",
-      "expense_amount": 30000,
+      "expense_amount": 33000,
       "payer": "Camila",
       "participants": ["Camila", "Esteban", "Rocío"]
     }
-  ]
+  ],
+  "people": [
+    {"name": "Camila", "headcount": 1},
+    {"name": "Esteban", "headcount": 3},
+    {"name": "Rocío", "headcount": 1}
+  ],
+  "caps": {"Rocío": 5000}
 }
 ```
 
-El backend responde actualmente con:
+- `expense_amount`: entero en pesos, con la propina ya sumada.
+- `people`: el orden del grupo y cuántas personas cubre cada uno (`headcount`, 1 a 50).
+- `caps`: monto máximo que paga esa persona (entero ≥ 0).
+- `tip` (opcional, en cada gasto): cuánto de `expense_amount` es propina. Solo se usa para mostrarlo en el PDF.
+
+El backend responde (ejemplo real para el payload anterior: $6.600 por persona; Esteban cubre 3 y Rocío paga como máximo $5.000, así que sus $1.600 restantes se reparten 1 a 3 entre Camila y Esteban):
 
 ```json
 {
   "status": "success",
-  "balances": {
-    "Camila": 10000,
-    "Esteban": -5000,
-    "Rocío": -5000
-  },
+  "balances": {"Esteban": -21000, "Rocío": -5000, "Camila": 26000},
   "resumen": {
     "Camila": [
-      {
-        "deudor": "Esteban",
-        "monto": 5000
-      },
-      {
-        "deudor": "Rocío",
-        "monto": 5000
-      }
+      {"deudor": "Esteban", "monto": 21000},
+      {"deudor": "Rocío", "monto": 5000}
     ]
-  }
+  },
+  "total": 33000,
+  "personas": [
+    {"nombre": "Camila", "cupos": 1, "cuota_base": 6600, "cuota": 7000, "pagado": 33000, "balance": 26000, "tope": null},
+    {"nombre": "Esteban", "cupos": 3, "cuota_base": 19800, "cuota": 21000, "pagado": 0, "balance": -21000, "tope": null},
+    {"nombre": "Rocío", "cupos": 1, "cuota_base": 6600, "cuota": 5000, "pagado": 0, "balance": -5000, "tope": 5000}
+  ],
+  "transferencias": [
+    {"deudor": "Esteban", "acreedor": "Camila", "monto": 21000},
+    {"deudor": "Rocío", "acreedor": "Camila", "monto": 5000}
+  ],
+  "notas": [
+    "Esteban paga por 3 personas.",
+    "Rocío paga como máximo $5.000. La diferencia la cubren Camila y Esteban, según lo que le toca a cada uno."
+  ]
 }
 ```
+
+`POST /exportar-pdf/` recibe el mismo payload y responde el PDF (`application/pdf`, descarga `cuentas-claras-AAAA-MM-DD.pdf`). Requiere el token CSRF (la vista del wizard deja la cookie).
+
+Errores: `{"error": "mensaje para el usuario"}` con status 400 (payload inválido o topes imposibles) o 405 (método distinto de POST).
 
 Codex no debe cambiar este contrato sin actualizar simultáneamente:
 
@@ -544,6 +529,12 @@ Compilar Tailwind en modo observación, si el script no existe en `package.json`
 
 ```bash
 npx tailwindcss -i ./static/css/tailwind.css -o ./static/css/output.css --watch
+```
+
+Correr las pruebas del backend:
+
+```bash
+python manage.py test
 ```
 
 Compilar Tailwind una vez:

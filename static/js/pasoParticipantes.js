@@ -1,7 +1,8 @@
 // pasoParticipantes.js
 // Paso 1: quiénes participaron y, opcionalmente, por cuántas personas paga cada uno.
-import { participantsList, gastosList, topesReparto } from './stateManager.js';
-import { normalizarNombre, claveNombre, plural } from './format.js';
+import { participantsList, gastosList, topesReparto, wizardDemoActive, cargarDatos } from './stateManager.js';
+import { normalizarNombre, claveNombre, plural, formatearPesos } from './format.js';
+import { leerGuardado, borrarGuardado } from './guardado.js';
 import { h, icono, marcarCampo, mostrarMensaje, confirmar, mostrarAviso, enfocarCampo } from './ui.js';
 import { cuposDe } from './calculos.js';
 import { transicionar, transicionarLista, aparecer, desvanecer } from './animaciones.js';
@@ -14,8 +15,12 @@ let el = {};
 // Persona cuyo "paga por N personas" se está ajustando (o '' si ninguna).
 let personaCupos = '';
 
-export function initPasoParticipantes({ alContinuar }) {
+export function initPasoParticipantes({ alContinuar, alRetomar }) {
   el = {
+    retomar: document.getElementById('p-retomar'),
+    retomarDetalle: document.getElementById('p-retomar-detalle'),
+    retomarVer: document.getElementById('p-retomar-ver'),
+    retomarDescartar: document.getElementById('p-retomar-descartar'),
     input: document.getElementById('p-input'),
     agregar: document.getElementById('p-agregar'),
     mensaje: document.getElementById('p-mensaje'),
@@ -44,6 +49,28 @@ export function initPasoParticipantes({ alContinuar }) {
   el.cuposListo.addEventListener('click', cerrarCupos);
   el.cuposEditor.addEventListener('keydown', (evento) => {
     if (evento.key === 'Escape') cerrarCupos();
+  });
+
+  el.retomarDescartar.append(icono('cerrar', 'h-3.5 w-3.5'));
+  el.retomarVer.addEventListener('click', () => {
+    const guardado = leerGuardado();
+    if (!guardado) return;
+    cargarDatos(guardado.datos);
+    el.retomar.classList.add('hidden');
+    alRetomar();
+  });
+  el.retomarDescartar.addEventListener('click', async () => {
+    const ok = await confirmar({
+      titulo: '¿Descartar el resumen guardado?',
+      mensaje: 'Se borrarán las personas, los gastos y las transferencias marcadas que quedaron guardadas en este dispositivo.',
+      textoConfirmar: 'Descartar',
+      peligro: true
+    });
+    if (!ok) return;
+    borrarGuardado();
+    const limpiar = await desvanecer([el.retomar]);
+    el.retomar.classList.add('hidden');
+    limpiar();
   });
 
   el.continuar.addEventListener('click', () => {
@@ -161,7 +188,21 @@ function renderAnimado() {
   else if (!editorVisible && !el.cuposEditor.classList.contains('hidden')) aparecer(el.cuposEditor);
 }
 
+// Aviso "Tu último resumen": solo con el paso 1 vacío y fuera de las pruebas.
+function actualizarRetomar() {
+  const guardado = !wizardDemoActive && participantsList.length === 0 ? leerGuardado() : null;
+  el.retomar.classList.toggle('hidden', !guardado);
+  if (!guardado) return;
+  const fecha = new Date(guardado.guardado).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' });
+  const personas = guardado.datos.participantes.length;
+  // Espacios que no se cortan: "30 nov" no queda partido en dos líneas.
+  const sinCorte = (texto) => texto.replace(/ /g, ' ');
+  el.retomarDetalle.textContent =
+    [plural(personas, 'persona'), formatearPesos(guardado.total), fecha].map(sinCorte).join(' · ');
+}
+
 function render() {
+  actualizarRetomar();
   if (personaCupos && !participantsList.some((p) => p.nombre === personaCupos)) personaCupos = '';
   renderChips();
   renderCupos();
