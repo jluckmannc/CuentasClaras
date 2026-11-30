@@ -8,8 +8,8 @@
   <title>Cuentas Claras</title>
   <link rel="icon" href="{% static 'img/logo.png' %}" type="image/png">
 
-  <!-- Fuente Poppins -->
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+  <!-- Poppins se carga desde static/fonts (ver static/css/tailwind.css) -->
+  <link rel="preload" href="{% static 'fonts/Poppins/Poppins-Regular.ttf' %}" as="font" type="font/ttf" crossorigin>
 
   <!-- Tu CSS de Tailwind -->
   <link href="{% static 'css/output.css' %}" rel="stylesheet">
@@ -28,6 +28,7 @@
           mobileMenu.classList.remove('max-h-0');
           mobileMenu.classList.add('max-h-[300px]');
         }
+        menuBtn.setAttribute('aria-expanded', String(!isOpen));
       });
     });
   </script>
@@ -42,21 +43,24 @@
         <!-- Logo -->
         <div class="flex-shrink-0">
           <a href="{% url 'home' %}" class="flex items-center">
-            <img class="h-8 w-8" src="{% static 'img/logo.png' %}" alt="Logo">
+            <img class="h-8 w-8" src="{% static 'img/logo.png' %}" alt="">
             <span class="ml-2 font-bold text-lg">Cuentas Claras</span>
           </a>
         </div>
-        <!-- Menú de navegación -->
+        <!-- Menú de navegación: la página actual queda marcada -->
+        {% with actual=request.resolver_match.url_name %}
         <div class="hidden md:block">
-          <div class="ml-10 flex items-baseline space-x-4">
-            <a href="{% url 'home' %}" class="px-3 py-2 rounded-md text-sm font-medium transition-all duration-300 ease-in-out underline-offset-4 hover:underline hover:text-secondary">Inicio</a>
-            <a href="{% url 'about' %}" class="px-3 py-2 rounded-md text-sm font-medium transition-all duration-300 ease-in-out underline-offset-4 hover:underline hover:text-secondary">Sobre el proyecto</a>
+          <div class="ml-10 flex items-center gap-2">
+            <a href="{% url 'home' %}" {% if actual == 'home' %}aria-current="page"{% endif %} class="cc-nav-link">Inicio</a>
+            <a href="{% url 'wizard' %}" {% if actual == 'wizard' %}aria-current="page"{% endif %} class="cc-nav-link">Organizar gastos</a>
+            <a href="{% url 'about' %}" {% if actual == 'about' %}aria-current="page"{% endif %} class="cc-nav-link">Sobre el proyecto</a>
           </div>
         </div>
+        {% endwith %}
         <!-- Botón hamburguesa -->
         <div class="-mr-2 flex md:hidden">
-          <button id="menu-btn" type="button" class="inline-flex items-center justify-center p-2 rounded-md text-white">
-            <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
+          <button id="menu-btn" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="mobile-menu" class="inline-flex items-center justify-center p-2 rounded-md text-white">
+            <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24" aria-hidden="true">
               <path class="inline-flex" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                 d="M4 6h16M4 12h16M4 18h16" />
             </svg>
@@ -65,12 +69,15 @@
       </div>
     </div>
     <!-- Menú móvil -->
+    {% with actual=request.resolver_match.url_name %}
     <div id="mobile-menu" class="md:hidden max-h-0 overflow-hidden transition-all duration-500 ease-in-out">
-      <div class="px-2 pt-2 pb-3 space-y-2 sm:px-3">
-        <a href="{% url 'home' %}" class="block px-3 py-2 rounded-md text-base font-medium transition-all duration-500 ease-in-out underline-offset-4 hover:underline hover:text-secondary">Inicio</a>
-        <a href="{% url 'about' %}" class="block px-3 py-2 rounded-md text-base font-medium transition-all duration-500 ease-in-out underline-offset-4 hover:underline hover:text-secondary">Sobre el proyecto</a>
+      <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
+        <a href="{% url 'home' %}" {% if actual == 'home' %}aria-current="page"{% endif %} class="cc-nav-link block text-base">Inicio</a>
+        <a href="{% url 'wizard' %}" {% if actual == 'wizard' %}aria-current="page"{% endif %} class="cc-nav-link block text-base">Organizar gastos</a>
+        <a href="{% url 'about' %}" {% if actual == 'about' %}aria-current="page"{% endif %} class="cc-nav-link block text-base">Sobre el proyecto</a>
       </div>
     </div>
+    {% endwith %}
   </nav>
   
 
@@ -86,7 +93,7 @@
   <!-- Footer -->
   <footer class="bg-primary-dark text-center text-white py-6 text-sm space-y-2">
     <p>
-      © 2025 Cuentas Claras · <span class="font-semibold">Hecho con ♥ en Chile</span>
+      © {% now "Y" %} Cuentas Claras · <span class="font-semibold">Hecho con ♥ en Chile</span>
     </p>
     <p class="text-gray-400">Este proyecto se encuentra en desarrollo.</p>
   </footer>
