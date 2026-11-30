@@ -15,10 +15,18 @@
 // no conoce cupos ni topes. Estas reglas deben replicarse allá antes de usarlas
 // en el resultado final.
 
-export const PROPINAS_SUGERIDAS = [10, 15, 20];
+export const PROPINAS_SUGERIDAS = [5, 10, 15, 20];
+export const PROPINA_PREDETERMINADA = 10;
+
+// La propina puede ser un porcentaje del monto (tip_percentage) o un monto fijo
+// en pesos (tip_amount). Si tip_amount tiene un número, manda ese monto.
+export function propinaEsMonto(gasto) {
+  return Boolean(gasto?.tip_enabled) && gasto.tip_amount !== null && gasto.tip_amount !== undefined;
+}
 
 export function propinaDe(gasto) {
   if (!gasto?.tip_enabled) return 0;
+  if (propinaEsMonto(gasto)) return Math.max(0, Math.round(Number(gasto.tip_amount) || 0));
   const monto = Number(gasto.expense_amount) || 0;
   const porcentaje = Number(gasto.tip_percentage) || 0;
   return Math.round(monto * (porcentaje / 100));

@@ -4,6 +4,7 @@
 // data-calculator-target="<id del campo de monto>".
 import { digitosMonto } from './format.js';
 import { mostrarAviso, enfocarCampo } from './ui.js';
+import { abrirModal, cerrarModal } from './animaciones.js';
 
 const showToast = (texto) => mostrarAviso(texto);
 const normalizeAmountValue = (valor) => digitosMonto(valor);
@@ -180,7 +181,7 @@ function closeCalculatorModal() {
   const { modal } = getCalculatorElements();
   if (!modal) return;
 
-  modal.classList.add('hidden');
+  cerrarModal(modal, modal.firstElementChild);
   calculatorState.targetInputId = null;
   calculatorState.expression = '';
 }
@@ -196,7 +197,7 @@ function openCalculatorModal(targetInputId) {
   calculatorState.targetInputId = targetInputId;
   // El campo muestra "30.000": a la calculadora se le pasan solo los dígitos.
   calculatorState.expression = normalizeAmountValue(targetInput.value || '');
-  modal.classList.remove('hidden');
+  abrirModal(modal, modal.firstElementChild);
   modal.focus();
   updateCalculatorPreview();
 }

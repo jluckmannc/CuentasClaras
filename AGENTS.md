@@ -317,7 +317,7 @@ El wizard se carga desde `static/js/main.js` (un solo `<script type="module">`).
 Estado compartido en memoria:
 
 - `participantsList`: `[{ id, nombre, cupos }]`. `cupos` = cuántas personas cubre (1 por defecto; ej. un papá que paga por su familia).
-- `gastosList`: misma forma del contrato JSON (`expense_name`, `expense_amount`, `payer`, `participants`, más `tip_enabled` y `tip_percentage`).
+- `gastosList`: misma forma del contrato JSON (`expense_name`, `expense_amount`, `payer`, `participants`, más `tip_enabled`, `tip_percentage` y `tip_amount`). La propina es un porcentaje (5, 10, 15 o 20; 10 por defecto) o un monto fijo en pesos: si `tip_amount` tiene un número, manda ese monto; si es `null`, se usa `tip_percentage`. Al backend se envía `expense_amount` con la propina ya sumada.
 - `topesReparto`: `{ nombre: montoMaximo }` (paso 3, "paga como máximo").
 
 Contiene datos de prueba cuando la URL entra directo a `#paso2`, `#paso3` o `#paso4` (escenario elegible con `?demo=`). Una recarga en medio de una sesión real no carga datos de prueba.

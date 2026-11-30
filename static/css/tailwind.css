@@ -137,6 +137,18 @@
     @apply mb-3 mt-1 flex items-center gap-2 self-start py-2 pr-2 text-sm text-primary-dark hover:underline;
   }
 
+  /* Casilla "marcar a todos" (paso 2): vacía, con guion o con ticket */
+  .cc-casilla-todos {
+    @apply -my-2 -mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition duration-150 hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-90;
+  }
+  .cc-casilla {
+    @apply flex h-5 w-5 items-center justify-center rounded-md border-2 border-neutral-mid/50 bg-white text-white transition-colors duration-150;
+  }
+  .cc-casilla-todos[data-estado='todos'] .cc-casilla,
+  .cc-casilla-todos[data-estado='algunos'] .cc-casilla {
+    @apply border-primary-dark bg-primary-dark;
+  }
+
   /* Chips seleccionables (pagador, participantes, propina, tope) */
   .cc-chip {
     @apply inline-flex min-h-[2.25rem] items-center gap-1.5 whitespace-nowrap rounded-full border border-neutral-light bg-white px-3.5 text-sm font-medium text-primary-dark transition duration-150 hover:border-primary/30 hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.97] sm:min-h-[2rem] sm:text-[13px];

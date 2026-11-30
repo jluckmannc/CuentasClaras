@@ -1,21 +1,12 @@
 import { gastosList } from './stateManager.js';
+import { totalDe } from './calculos.js';
 
-function calculateTipAmount(amount, percentage) {
-  return Math.round((Number(amount) || 0) * ((Number(percentage) || 0) / 100));
-}
-
+// El backend recibe el monto con la propina ya sumada (porcentaje o monto fijo).
 function serializeExpensesForBackend() {
-  return gastosList.map((gasto) => {
-    const tipEnabled = Boolean(gasto.tip_enabled);
-    const tipPercentage = tipEnabled ? Number(gasto.tip_percentage || 10) : 0;
-    const baseAmount = Number(gasto.expense_amount || 0);
-    const totalAmount = baseAmount + calculateTipAmount(baseAmount, tipPercentage);
-
-    return {
-      ...gasto,
-      expense_amount: totalAmount
-    };
-  });
+  return gastosList.map((gasto) => ({
+    ...gasto,
+    expense_amount: totalDe(gasto)
+  }));
 }
 
 // 🔹 Renderiza las transacciones agrupadas por acreedor

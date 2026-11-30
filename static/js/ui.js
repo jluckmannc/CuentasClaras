@@ -1,6 +1,10 @@
 // ui.js
 // Utilidades de interfaz compartidas por los pasos del wizard.
 
+import { preferirMenosMovimiento, abrirModal, cerrarModal } from './animaciones.js';
+
+export { preferirMenosMovimiento };
+
 // Crea elementos de forma segura: los textos siempre se insertan como texto,
 // nunca como HTML (los nombres y gastos los escribe el usuario).
 //   h('p', { class: 'text-sm', 'aria-live': 'polite' }, 'Hola ', h('strong', {}, nombre))
@@ -34,6 +38,7 @@ export function h(tag, atributos = {}, ...hijos) {
 const ICONOS = {
   chevron: '<path d="M6 8l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
   check: '<path d="M5 10.5l3.2 3.2L15 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  guion: '<path d="M5.5 10h9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   cerrar: '<path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   personas: '<circle cx="7.5" cy="7" r="2.5" stroke="currentColor" stroke-width="1.5"/><circle cx="13.5" cy="8" r="2" stroke="currentColor" stroke-width="1.5"/><path d="M3 16c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4M12 12.6c.5-.4 1-.6 1.5-.6 2 0 3.5 1.2 3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
 };
@@ -137,12 +142,12 @@ export function confirmar({ titulo, mensaje, textoConfirmar = 'Confirmar', pelig
   aceptar.textContent = textoConfirmar;
   aceptar.classList.toggle('cc-boton-peligro', peligro);
   aceptar.classList.toggle('cc-boton-primario', !peligro);
-  modal.classList.remove('hidden');
+  abrirModal(modal, modal.firstElementChild);
   aceptar.focus();
 
   return new Promise((resolver) => {
     const cerrar = (resultado) => {
-      modal.classList.add('hidden');
+      cerrarModal(modal, modal.firstElementChild);
       aceptar.onclick = null;
       cancelar.onclick = null;
       modal.onclick = null;
@@ -194,6 +199,3 @@ export function desplazarHasta(elemento, margen = 16) {
   window.scrollTo({ top: Math.max(arriba, 0), behavior: preferirMenosMovimiento() ? 'auto' : 'smooth' });
 }
 
-export function preferirMenosMovimiento() {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
-}

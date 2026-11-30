@@ -4,6 +4,7 @@ import { participantsList, gastosList, topesReparto } from './stateManager.js';
 import { normalizarNombre, claveNombre, plural } from './format.js';
 import { h, icono, marcarCampo, mostrarMensaje, confirmar, mostrarAviso, enfocarCampo } from './ui.js';
 import { cuposDe } from './calculos.js';
+import { transicionar, transicionarLista, aparecer, desvanecer } from './animaciones.js';
 
 const MIN_PARTICIPANTES = 2;
 const MAX_CUPOS = 15;
@@ -83,7 +84,7 @@ function agregarDesdeCampo() {
   el.input.value = '';
   enfocarCampo(el.input);
   limpiarError();
-  render();
+  renderAnimado();
 }
 
 async function quitarParticipante(nombre) {
@@ -104,8 +105,10 @@ async function quitarParticipante(nombre) {
     if (!ok) return;
   }
 
+  // La ficha se desvanece y las demás se deslizan a su lugar.
+  const limpiar = await desvanecer(el.lista.querySelector(`[data-clave="${CSS.escape(nombre)}"]`));
   const indice = participantsList.findIndex((p) => p.nombre === nombre);
-  if (indice === -1) return;
+  if (indice === -1) return limpiar();
   participantsList.splice(indice, 1);
 
   for (let i = gastosList.length - 1; i >= 0; i -= 1) {
@@ -118,7 +121,8 @@ async function quitarParticipante(nombre) {
   delete topesReparto[nombre];
   if (personaCupos === nombre) personaCupos = '';
 
-  render();
+  renderAnimado();
+  limpiar();
   if (pagados.length || participa.length) {
     mostrarAviso(`${nombre} fue quitado del grupo`);
   }
@@ -128,14 +132,14 @@ async function quitarParticipante(nombre) {
 // Tocar un nombre abre (o cierra) el ajuste "paga por N personas" de esa persona.
 function alternarCupos(nombre) {
   personaCupos = personaCupos === nombre ? '' : nombre;
-  render();
+  renderAnimado();
   if (personaCupos) el.cuposMas.focus({ preventScroll: true });
 }
 
 function cerrarCupos() {
   const nombre = personaCupos;
   personaCupos = '';
-  render();
+  renderAnimado();
   el.lista.querySelector(`[data-nombre="${CSS.escape(nombre)}"]`)?.focus({ preventScroll: true });
 }
 
@@ -143,10 +147,20 @@ function cambiarCupos(diferencia) {
   const participante = participantsList.find((p) => p.nombre === personaCupos);
   if (!participante) return;
   participante.cupos = Math.min(MAX_CUPOS, Math.max(1, cuposDe(participante) + diferencia));
-  render();
+  renderAnimado();
 }
 
 // --- Render -------------------------------------------------------------------
+// Igual que render(), pero animado: las fichas se deslizan a su nuevo lugar,
+// las nuevas aparecen y el bloque "paga por más personas" ajusta su alto suave.
+function renderAnimado() {
+  const bloqueVisible = !el.cuposBloque.classList.contains('hidden');
+  const editorVisible = !el.cuposEditor.classList.contains('hidden');
+  transicionarLista(el.lista, () => transicionar(el.cuposBloque, [], render), { modo: 'posicion' });
+  if (!bloqueVisible && !el.cuposBloque.classList.contains('hidden')) aparecer(el.cuposBloque);
+  else if (!editorVisible && !el.cuposEditor.classList.contains('hidden')) aparecer(el.cuposEditor);
+}
+
 function render() {
   if (personaCupos && !participantsList.some((p) => p.nombre === personaCupos)) personaCupos = '';
   renderChips();
@@ -163,7 +177,7 @@ function renderChips() {
       const activa = personaCupos === p.nombre;
       return h(
         'li',
-        { class: `cc-persona ${activa ? 'cc-persona-activa' : ''}` },
+        { class: `cc-persona ${activa ? 'cc-persona-activa' : ''}`, dataset: { clave: p.nombre } },
         h(
           'button',
           {

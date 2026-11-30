@@ -3,6 +3,7 @@
 // e historial del navegador (Atrás/Adelante).
 import { participantsList, gastosList, wizardDemoActive } from './stateManager.js';
 import { preferirMenosMovimiento } from './ui.js';
+import { entrarPaso } from './animaciones.js';
 
 const TOTAL_PASOS = 4;
 const SECCIONES = {
@@ -53,13 +54,14 @@ export function irAPaso(destino) {
   subirAlInicio(() => {
     animarConectores(conectores, avanzar ? '100%' : '0%', () => {
       navegando = false;
-      mostrarPaso(destino);
+      mostrarPaso(destino, { animar: true });
     });
   });
 }
 
 // --- Mostrar un paso ------------------------------------------------------------
-function mostrarPaso(paso, { guardarEnHistorial = true } = {}) {
+function mostrarPaso(paso, { guardarEnHistorial = true, animar = false } = {}) {
+  const direccion = paso >= pasoActual ? 1 : -1;
   pasoActual = paso;
 
   Object.entries(SECCIONES).forEach(([numero, id]) => {
@@ -72,6 +74,7 @@ function mostrarPaso(paso, { guardarEnHistorial = true } = {}) {
   sincronizarIndicador(paso);
   if (guardarEnHistorial) sincronizarUrl(paso);
   alMostrar[paso]?.();
+  if (animar) entrarPaso(document.getElementById(SECCIONES[paso]), direccion);
 }
 
 // --- Indicador de pasos -----------------------------------------------------------
@@ -209,6 +212,6 @@ function alCambiarHistorial(evento) {
 
   if (destino === pasoActual) return;
   navegando = false;
-  mostrarPaso(destino, { guardarEnHistorial: false });
+  mostrarPaso(destino, { guardarEnHistorial: false, animar: true });
   window.scrollTo(0, 0);
 }

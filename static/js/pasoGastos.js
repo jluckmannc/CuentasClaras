@@ -4,23 +4,42 @@
 import { participantsList, gastosList } from './stateManager.js';
 import { formatearPesos, formatearDigitos, enlazarCampoMonto, montoDesdeTexto, unirLista, plural } from './format.js';
 import { h, icono, chip, marcarCampo, mostrarMensaje, mostrarAviso, confirmar, desplazarHasta, enfocarCampo as enfocarTexto } from './ui.js';
-import { PROPINAS_SUGERIDAS, totalDe, propinaDe, dividirGasto, cuposDe } from './calculos.js';
+import { transicionar, transicionarLista, aparecer, desvanecer, colapsar, girarFlecha, terminarAnimaciones } from './animaciones.js';
+import { PROPINAS_SUGERIDAS, PROPINA_PREDETERMINADA, totalDe, propinaDe, propinaEsMonto, dividirGasto, cuposDe } from './calculos.js';
 
 const ETIQUETAS_FALTANTES = {
   nombre: 'qué se pagó',
   monto: 'el monto',
+  propina: 'el monto de la propina',
   pagador: 'quién pagó',
   participantes: 'entre quiénes se divide'
 };
 
 let el = {};
+// propina: null (sin propina), un porcentaje (5, 10, 15, 20) o 'monto' (monto fijo).
 const borrador = { pagador: '', participantes: new Set(), propina: null };
+let ultimoPorcentaje = PROPINA_PREDETERMINADA; // para volver desde "Otro monto"
+let versionPropina = 0; // descarta animaciones viejas si se toca de nuevo a mitad de camino
 let editando = null; // gasto (objeto) en edición, o null
 const abiertos = new WeakSet(); // tarjetas con el detalle abierto
+// Clave estable por gasto (para animar la lista aunque se vuelva a dibujar).
+const claves = new WeakMap();
+let siguienteClave = 1;
+function claveDe(gasto) {
+  if (!claves.has(gasto)) claves.set(gasto, `g${siguienteClave++}`);
+  return claves.get(gasto);
+}
+
+// Aplica un cambio y anima la sección: las tarjetas se abren, cierran,
+// aparecen o se van suave, y lo de abajo las sigue.
+function conAnimacion(cambio) {
+  return transicionarLista(el.seccion, cambio);
+}
 let camposConError = [];
 
 export function initPasoGastos({ alContinuar, alVolver }) {
   el = {
+    seccion: document.getElementById('step-gastos'),
     form: document.getElementById('g-form'),
     titulo: document.getElementById('g-titulo'),
     cancelarEdicion: document.getElementById('g-cancelar-edicion'),
@@ -33,10 +52,14 @@ export function initPasoGastos({ alContinuar, alVolver }) {
     participantes: document.getElementById('g-participantes'),
     todos: document.getElementById('g-todos'),
     cuenta: document.getElementById('g-cuenta'),
+    propinaBloque: document.getElementById('g-propina-bloque'),
     propinaToggle: document.getElementById('g-propina-toggle'),
     propinaPanel: document.getElementById('g-propina-panel'),
     propinaOpciones: document.getElementById('g-propina-opciones'),
     propinaResumen: document.getElementById('g-propina-resumen'),
+    propinaMontoBloque: document.getElementById('g-propina-monto-bloque'),
+    propinaCampo: document.getElementById('g-propina-campo'),
+    propinaMonto: document.getElementById('g-propina-monto'),
     propinaQuitar: document.getElementById('g-propina-quitar'),
     vistaPrevia: document.getElementById('g-vista-previa'),
     mensaje: document.getElementById('g-mensaje'),
@@ -77,22 +100,26 @@ export function initPasoGastos({ alContinuar, alVolver }) {
     renderVistaPrevia();
   });
 
-  el.propinaToggle.addEventListener('click', () => {
-    borrador.propina = PROPINAS_SUGERIDAS[0];
+  enlazarCampoMonto(el.propinaMonto, () => {
+    quitarError('propina');
     renderPropina();
     renderVistaPrevia();
   });
-  el.propinaQuitar.addEventListener('click', () => {
-    borrador.propina = null;
-    renderPropina();
-    renderVistaPrevia();
-    el.propinaToggle.focus();
+  el.propinaMonto.addEventListener('keydown', (evento) => {
+    if (evento.key === 'Enter') {
+      evento.preventDefault();
+      guardar();
+    }
   });
+
+  crearChipsPropina();
+  el.propinaToggle.addEventListener('click', abrirPropina);
+  el.propinaQuitar.addEventListener('click', quitarPropina);
 
   el.guardar.addEventListener('click', guardar);
   el.cancelarEdicion.addEventListener('click', () => {
     const gasto = editando;
-    reiniciarFormulario();
+    conAnimacion(reiniciarFormulario);
     resaltarTarjeta(gasto);
   });
 
@@ -129,23 +156,36 @@ function reiniciarFormulario() {
   borrador.pagador = '';
   borrador.participantes = new Set(participantsList.map((p) => p.nombre));
   borrador.propina = null;
+  ultimoPorcentaje = PROPINA_PREDETERMINADA;
+  el.propinaMonto.value = '';
   mostrarErrores([]);
   renderFormulario();
   renderLista();
 }
 
 function cargarEnFormulario(gasto) {
+  conAnimacion(() => llenarFormulario(gasto));
+  desplazarHasta(el.form, 12);
+  enfocarTexto(el.nombre, { preventScroll: true });
+}
+
+function llenarFormulario(gasto) {
   editando = gasto;
   el.nombre.value = gasto.expense_name;
   el.monto.value = formatearDigitos(String(gasto.expense_amount));
   borrador.pagador = gasto.payer;
   borrador.participantes = new Set(gasto.participants);
-  borrador.propina = gasto.tip_enabled ? Number(gasto.tip_percentage) || PROPINAS_SUGERIDAS[0] : null;
+  if (propinaEsMonto(gasto)) {
+    borrador.propina = 'monto';
+    el.propinaMonto.value = formatearDigitos(String(gasto.tip_amount));
+  } else {
+    borrador.propina = gasto.tip_enabled ? Number(gasto.tip_percentage) || PROPINA_PREDETERMINADA : null;
+    if (borrador.propina !== null) ultimoPorcentaje = borrador.propina;
+    el.propinaMonto.value = '';
+  }
   mostrarErrores([]);
   renderFormulario();
   renderLista();
-  desplazarHasta(el.form, 12);
-  enfocarTexto(el.nombre, { preventScroll: true });
 }
 
 function gastoDesdeBorrador() {
@@ -153,7 +193,8 @@ function gastoDesdeBorrador() {
     expense_name: el.nombre.value.trim(),
     expense_amount: montoDesdeTexto(el.monto.value) ?? 0,
     tip_enabled: borrador.propina !== null,
-    tip_percentage: borrador.propina ?? PROPINAS_SUGERIDAS[0],
+    tip_percentage: typeof borrador.propina === 'number' ? borrador.propina : PROPINA_PREDETERMINADA,
+    tip_amount: borrador.propina === 'monto' ? montoDesdeTexto(el.propinaMonto.value) ?? 0 : null,
     payer: borrador.pagador,
     // Se respeta el orden del grupo, no el orden en que se tocaron los chips.
     participants: participantsList.map((p) => p.nombre).filter((n) => borrador.participantes.has(n))
@@ -165,6 +206,7 @@ function guardar() {
   const faltantes = [];
   if (!gasto.expense_name) faltantes.push('nombre');
   if (!gasto.expense_amount) faltantes.push('monto');
+  if (gasto.tip_amount === 0) faltantes.push('propina');
   if (!gasto.payer) faltantes.push('pagador');
   if (!gasto.participants.length) faltantes.push('participantes');
 
@@ -176,15 +218,19 @@ function guardar() {
 
   if (editando) {
     const original = editando;
-    Object.assign(original, gasto);
-    reiniciarFormulario();
+    conAnimacion(() => {
+      Object.assign(original, gasto);
+      reiniciarFormulario();
+    });
     mostrarAviso('Cambios guardados');
     resaltarTarjeta(original, { desplazar: true });
     return;
   }
 
-  gastosList.push(gasto);
-  reiniciarFormulario();
+  conAnimacion(() => {
+    gastosList.push(gasto);
+    reiniciarFormulario();
+  });
   mostrarAviso(`Gasto agregado: ${gasto.expense_name}`);
   resaltarTarjeta(gasto);
   enfocarTexto(el.nombre, { preventScroll: true });
@@ -219,6 +265,7 @@ function camposDe(clave) {
   return {
     nombre: el.nombre,
     monto: el.montoCampo,
+    propina: el.propinaCampo,
     pagador: el.pagadorBloque,
     participantes: el.participantesBloque
   }[clave];
@@ -241,6 +288,7 @@ function quitarError(clave) {
 function enfocarCampo(clave) {
   if (clave === 'nombre') enfocarTexto(el.nombre);
   else if (clave === 'monto') enfocarTexto(el.monto);
+  else if (clave === 'propina') enfocarTexto(el.propinaMonto);
   else if (clave === 'pagador') el.pagador.querySelector('button')?.focus();
   else el.participantes.querySelector('button')?.focus();
 }
@@ -264,7 +312,20 @@ function etiquetaCupos(participante) {
   return cupos > 1 ? `×${cupos}` : null;
 }
 
+// true si los chips del contenedor ya corresponden al grupo actual (mismos
+// nombres, mismo orden y mismo "×N"); así se actualizan sin volver a crearlos.
+function chipsVigentes(contenedor, extra = () => null) {
+  const chips = [...contenedor.children];
+  return chips.length === participantsList.length && chips.every((c, i) =>
+    c.dataset.nombre === participantsList[i].nombre &&
+    (c.querySelector('.cc-chip-extra')?.textContent ?? null) === extra(participantsList[i]));
+}
+
 function renderPagador() {
+  if (chipsVigentes(el.pagador)) {
+    [...el.pagador.children].forEach((c) => c.setAttribute('aria-checked', String(c.dataset.nombre === borrador.pagador)));
+    return;
+  }
   el.pagador.replaceChildren(
     ...participantsList.map((p) =>
       chip({
@@ -282,7 +343,10 @@ function renderPagador() {
 }
 
 function renderParticipantes() {
-  el.participantes.replaceChildren(
+  if (chipsVigentes(el.participantes, etiquetaCupos)) {
+    [...el.participantes.children].forEach((c) => c.setAttribute('aria-pressed', String(borrador.participantes.has(c.dataset.nombre))));
+  } else {
+    el.participantes.replaceChildren(
     ...participantsList.map((p) =>
       chip({
         texto: p.nombre,
@@ -298,44 +362,127 @@ function renderParticipantes() {
       })
     )
   );
+  }
 
   const total = participantsList.length;
   const elegidos = participantsList.filter((p) => borrador.participantes.has(p.nombre)).length;
   el.cuenta.textContent = total ? `${elegidos} de ${total}` : '';
-  el.todos.textContent = elegidos === total && total > 0 ? 'Ninguno' : 'Todos';
+  // La casilla muestra el estado; al tocarla, marca a todos o (si ya están todos) a nadie.
+  const estado = total > 0 && elegidos === total ? 'todos' : elegidos > 0 ? 'algunos' : 'ninguno';
+  const accion = estado === 'todos' ? 'Quitar a todos' : 'Marcar a todos';
+  el.todos.dataset.estado = estado;
+  el.todos.setAttribute('aria-label', accion);
+  el.todos.title = accion;
+  el.todos.firstElementChild.replaceChildren(
+    estado === 'ninguno' ? '' : icono(estado === 'todos' ? 'check' : 'guion', 'h-3.5 w-3.5')
+  );
+}
+
+// --- Propina -------------------------------------------------------------------
+// Los chips se crean una sola vez (así se pueden animar); renderPropina() solo
+// actualiza qué se ve y qué está marcado.
+function crearChipsPropina() {
+  el.chipsPorcentaje = PROPINAS_SUGERIDAS.map((porcentaje) =>
+    chip({ texto: `${porcentaje}%`, tipo: 'unico', alTocar: () => elegirPorcentaje(porcentaje) })
+  );
+  el.chipOtroMonto = chip({ texto: 'Otro monto', tipo: 'unico', alTocar: alternarOtroMonto });
+  el.propinaOpciones.prepend(...el.chipsPorcentaje, el.chipOtroMonto);
+}
+
+function elegirPorcentaje(porcentaje) {
+  borrador.propina = porcentaje;
+  ultimoPorcentaje = porcentaje;
+  quitarError('propina');
+  renderPropina();
+  renderVistaPrevia();
+}
+
+// "Otro monto": los porcentajes se desvanecen, el chip se desliza a su lugar y
+// el campo $ aparece al lado. Tocarlo de nuevo vuelve a los porcentajes.
+async function alternarOtroMonto() {
+  const version = ++versionPropina;
+  terminarAnimaciones(el.propinaPanel);
+  const aMonto = borrador.propina !== 'monto';
+  borrador.propina = aMonto ? 'monto' : ultimoPorcentaje;
+  if (!aMonto) quitarError('propina');
+  renderVistaPrevia();
+
+  const limpiar = await desvanecer(aMonto ? el.chipsPorcentaje : el.propinaMontoBloque);
+  if (version !== versionPropina) return limpiar();
+
+  transicionar(el.propinaPanel, [el.chipOtroMonto, el.propinaResumen], () => {
+    renderPropina();
+    limpiar();
+  });
+  aparecer(aMonto ? el.propinaMontoBloque : el.chipsPorcentaje, { retraso: 40 });
+  if (aMonto) enfocarTexto(el.propinaMonto);
+}
+
+function abrirPropina() {
+  ++versionPropina;
+  terminarAnimaciones(el.propinaBloque);
+  borrador.propina = ultimoPorcentaje = PROPINA_PREDETERMINADA;
+  transicionar(el.propinaBloque, [], renderPropina);
+  aparecer(el.propinaPanel);
+  renderVistaPrevia();
+}
+
+async function quitarPropina() {
+  const version = ++versionPropina;
+  terminarAnimaciones(el.propinaBloque);
+  borrador.propina = null;
+  quitarError('propina');
+  renderVistaPrevia();
+
+  const limpiar = await desvanecer(el.propinaPanel);
+  if (version !== versionPropina) return limpiar();
+
+  transicionar(el.propinaBloque, [], () => {
+    el.propinaMonto.value = '';
+    renderPropina();
+    limpiar();
+  });
+  aparecer(el.propinaToggle);
+  el.propinaToggle.focus({ preventScroll: true });
 }
 
 function renderPropina() {
   const activa = borrador.propina !== null;
+  const conMonto = borrador.propina === 'monto';
   el.propinaToggle.classList.toggle('hidden', activa);
   el.propinaPanel.classList.toggle('hidden', !activa);
   if (!activa) return;
 
-  el.propinaOpciones.replaceChildren(
-    ...PROPINAS_SUGERIDAS.map((porcentaje) =>
-      chip({
-        texto: `${porcentaje}%`,
-        tipo: 'unico',
-        seleccionado: borrador.propina === porcentaje,
-        alTocar: () => {
-          borrador.propina = porcentaje;
-          renderPropina();
-          renderVistaPrevia();
-        }
-      })
-    )
-  );
+  el.chipsPorcentaje.forEach((boton, i) => {
+    boton.classList.toggle('hidden', conMonto);
+    boton.setAttribute('aria-checked', String(borrador.propina === PROPINAS_SUGERIDAS[i]));
+  });
+  el.chipOtroMonto.setAttribute('aria-checked', String(conMonto));
+  el.chipOtroMonto.title = conMonto ? 'Volver a los porcentajes' : '';
+  el.propinaMontoBloque.classList.toggle('hidden', !conMonto);
 
   const gasto = gastoDesdeBorrador();
-  el.propinaResumen.textContent = gasto.expense_amount
-    ? `${formatearPesos(propinaDe(gasto))} de propina · total ${formatearPesos(totalDe(gasto))}`
+  const propina = propinaDe(gasto);
+  el.propinaResumen.textContent = gasto.expense_amount && propina
+    ? `${formatearPesos(propina)} de propina · total ${formatearPesos(totalDe(gasto))}`
     : '';
 }
 
-// "Así se divide: $6.000 por persona · Pedro (4 personas): $24.000"
+// "$6.000 por persona" + una línea por quien paga por varias personas.
 function renderVistaPrevia() {
+  const estabaVisible = !el.vistaPrevia.classList.contains('hidden');
   const gasto = gastoDesdeBorrador();
-  if (!gasto.expense_amount || !gasto.participants.length) {
+  const mostrar = Boolean(gasto.expense_amount && gasto.participants.length);
+  if (mostrar !== estabaVisible) {
+    transicionar(el.form, [], () => llenarVistaPrevia(gasto, mostrar));
+    if (mostrar) aparecer(el.vistaPrevia);
+  } else if (mostrar) {
+    llenarVistaPrevia(gasto, true);
+  }
+}
+
+function llenarVistaPrevia(gasto, mostrar) {
+  if (!mostrar) {
     el.vistaPrevia.classList.add('hidden');
     return;
   }
@@ -347,9 +494,8 @@ function renderVistaPrevia() {
   const conVarios = partes.filter((p) => p.cupos > 1);
 
   el.vistaPrevia.replaceChildren(
-    h('span', { class: 'text-neutral-mid' }, 'Así se divide: '),
     h('strong', { class: 'font-semibold text-primary-dark' }, `${exacto ? '' : '~'}${formatearPesos(porPersona)}`),
-    ` por persona${totalCupos > 1 ? ` (entre ${totalCupos})` : ''}`,
+    ' por persona',
     ...conVarios.map((p) => h('span', { class: 'block text-neutral-mid' }, `${p.nombre} paga por ${p.cupos}: `, h('strong', { class: 'font-semibold text-primary-dark' }, formatearPesos(p.monto))))
   );
   el.vistaPrevia.classList.remove('hidden');
@@ -387,7 +533,7 @@ function tarjetaGasto(gasto) {
 
   return h(
     'li',
-    { class: `cc-gasto ${enEdicion ? 'cc-gasto-editando' : ''}`, dataset: { indice: String(gastosList.indexOf(gasto)) } },
+    { class: `cc-gasto ${enEdicion ? 'cc-gasto-editando' : ''}`, dataset: { indice: String(gastosList.indexOf(gasto)), clave: claveDe(gasto) } },
     h(
       'button',
       {
@@ -395,11 +541,7 @@ function tarjetaGasto(gasto) {
         class: 'cc-gasto-cabecera',
         'aria-expanded': String(abierto),
         'aria-controls': idDetalle,
-        onClick: () => {
-          if (abiertos.has(gasto)) abiertos.delete(gasto);
-          else abiertos.add(gasto);
-          renderLista();
-        }
+        onClick: () => alternarTarjeta(gasto)
       },
       h(
         'span',
@@ -421,7 +563,9 @@ function tarjetaGasto(gasto) {
       h('p', {}, h('span', { class: 'text-neutral-mid' }, 'Se divide entre: '), unirLista(detalleNombres), '.'),
       gasto.tip_enabled
         ? h('p', { class: 'mt-1' }, h('span', { class: 'text-neutral-mid' }, 'Monto: '),
-          `${formatearPesos(gasto.expense_amount)} + propina ${gasto.tip_percentage}% (${formatearPesos(propinaDe(gasto))})`)
+          propinaEsMonto(gasto)
+            ? `${formatearPesos(gasto.expense_amount)} + propina de ${formatearPesos(propinaDe(gasto))}`
+            : `${formatearPesos(gasto.expense_amount)} + propina ${gasto.tip_percentage}% (${formatearPesos(propinaDe(gasto))})`)
         : null,
       h(
         'div',
@@ -433,27 +577,53 @@ function tarjetaGasto(gasto) {
   );
 }
 
-function eliminar(gasto) {
+// Abre o cierra el detalle de una tarjeta (se estira suave y la flecha gira).
+function alternarTarjeta(gasto) {
+  const abrir = !abiertos.has(gasto);
+  if (abrir) abiertos.add(gasto);
+  else abiertos.delete(gasto);
+  conAnimacion(renderLista);
+
+  const tarjeta = el.lista.querySelector(`[data-clave="${claveDe(gasto)}"]`);
+  girarFlecha(tarjeta, abrir);
+  tarjeta?.querySelector('.cc-gasto-cabecera')?.focus({ preventScroll: true });
+}
+
+async function eliminar(gasto) {
   const indice = gastosList.indexOf(gasto);
   if (indice === -1) return;
 
-  gastosList.splice(indice, 1);
-  if (editando === gasto) {
-    reiniciarFormulario();
-  } else {
-    renderLista();
-  }
-
+  // El aviso con "Deshacer" sale al instante; la tarjeta se encoge y las de
+  // abajo suben. Se puede deshacer incluso mientras se está encogiendo.
+  let deshecho = false;
   mostrarAviso(`Gasto eliminado: ${gasto.expense_name}`, {
     accion: {
       texto: 'Deshacer',
       alHacer: () => {
-        gastosList.splice(Math.min(indice, gastosList.length), 0, gasto);
-        renderLista();
+        deshecho = true;
+        if (gastosList.includes(gasto)) return; // aún no se quitaba: se recupera abajo
+        conAnimacion(() => {
+          gastosList.splice(Math.min(indice, gastosList.length), 0, gasto);
+          renderLista();
+        });
         resaltarTarjeta(gasto);
       }
     }
   });
+
+  const limpiar = await colapsar(el.lista.querySelector(`[data-clave="${claveDe(gasto)}"]`));
+  if (deshecho) {
+    conAnimacion(limpiar); // la tarjeta vuelve a crecer desde donde iba
+    resaltarTarjeta(gasto);
+    return;
+  }
+  if (!gastosList.includes(gasto)) return limpiar();
+  conAnimacion(() => {
+    gastosList.splice(gastosList.indexOf(gasto), 1);
+    if (editando === gasto) reiniciarFormulario();
+    else renderLista();
+  });
+  limpiar();
 }
 
 function resaltarTarjeta(gasto, { desplazar = false } = {}) {
