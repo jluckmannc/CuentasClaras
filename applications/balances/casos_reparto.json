@@ -43,16 +43,12 @@
       "topes": {"A": 5000, "B": 15000},
       "cuotas": {"A": 5000, "B": 15000, "C": 18000, "D": 18000}
     },
-    {
-      "nombre": "Proporcional a lo que le toca a cada uno",
-      "personas": [{"name": "A"}, {"name": "B"}, {"name": "C"}],
-      "gastos": [
-        {"expense_name": "Cena", "expense_amount": 30000, "payer": "A", "participants": ["A", "B"]},
-        {"expense_name": "Bus", "expense_amount": 30000, "payer": "B", "participants": ["A", "B", "C"]}
-      ],
-      "topes": {"A": 0},
-      "cuotas": {"A": 0, "B": 42857, "C": 17143}
-    },
+    {"nombre": "Partes iguales: lo que falta se reparte igual aunque a B le toque más que a C", "personas": [{"name": "A"}, {"name": "B"}, {"name": "C"}], "gastos": [{"expense_name": "Cena", "expense_amount": 30000, "payer": "A", "participants": ["A", "B"]}, {"expense_name": "Bus", "expense_amount": 30000, "payer": "B", "participants": ["A", "B", "C"]}], "topes": {"A": 0}, "cuotas": {"A": 0, "B": 37500, "C": 22500}},
+    {"nombre": "Vegana: Andrés paga como máximo $30.000 y lo que falta lo cubren Bruno y Carla por igual", "personas": [{"name": "Andrés"}, {"name": "Bruno"}, {"name": "Carla"}], "gastos": [{"expense_name": "Carne", "expense_amount": 60000, "payer": "Bruno", "participants": ["Andrés", "Bruno"]}, {"expense_name": "Verduras", "expense_amount": 30000, "payer": "Carla", "participants": ["Andrés", "Bruno", "Carla"]}], "topes": {"Andrés": 30000}, "cuotas": {"Andrés": 30000, "Bruno": 45000, "Carla": 15000}},
+    {"nombre": "Elegir quiénes cubren: Carla no cubre la carne de Andrés", "personas": [{"name": "Andrés"}, {"name": "Bruno"}, {"name": "Carla"}], "gastos": [{"expense_name": "Carne", "expense_amount": 60000, "payer": "Bruno", "participants": ["Andrés", "Bruno"]}, {"expense_name": "Verduras", "expense_amount": 30000, "payer": "Carla", "participants": ["Andrés", "Bruno", "Carla"]}], "topes": {"Andrés": 30000}, "cubren": {"Andrés": ["Bruno"]}, "cuotas": {"Andrés": 30000, "Bruno": 50000, "Carla": 10000}},
+    {"nombre": "Cascada con elección: B cubre a A, se pasa de su propio máximo y su exceso lo cubren C y D", "personas": [{"name": "A"}, {"name": "B"}, {"name": "C"}, {"name": "D"}], "gastos": [{"expense_name": "Cabaña", "expense_amount": 56000, "payer": "A", "participants": ["A", "B", "C", "D"]}], "topes": {"A": 2000, "B": 20000}, "cubren": {"A": ["B"]}, "cuotas": {"A": 2000, "B": 20000, "C": 17000, "D": 17000}},
+    {"nombre": "Paga por varias personas: lo que falta se reparte contando cupos (Pedro pone 3 partes)", "personas": [{"name": "Pedro", "headcount": 3}, {"name": "Ana"}, {"name": "Luis"}], "gastos": [{"expense_name": "Auto", "expense_amount": 30000, "payer": "Ana", "participants": ["Pedro", "Ana", "Luis"]}], "topes": {"Luis": 0}, "cuotas": {"Pedro": 22500, "Ana": 7500, "Luis": 0}},
+    {"nombre": "Imposible con elección: A y B se cubren solo entre ellos y ambos tienen máximo", "personas": [{"name": "A"}, {"name": "B"}, {"name": "C"}], "gastos": [{"expense_name": "Cena", "expense_amount": 30000, "payer": "C", "participants": ["A", "B", "C"]}], "topes": {"A": 0, "B": 5000}, "cubren": {"A": ["B"], "B": ["A"]}, "invalido": true},
     {
       "nombre": "Familia: Pedro cubre 4 y Sofía 2 (almuerzo ya incluye 10% de propina)",
       "personas": [{"name": "Pedro", "headcount": 4}, {"name": "Ana"}, {"name": "Luis"}, {"name": "Sofía", "headcount": 2}],

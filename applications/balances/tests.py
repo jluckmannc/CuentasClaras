@@ -18,12 +18,14 @@ CASOS = json.loads((Path(__file__).parent / "casos_reparto.json").read_text(enco
 
 def entrada_de(caso):
     """Convierte un caso del JSON al formato que recibe calcular_reparto."""
-    return validar_payload({"expenses": caso["gastos"], "people": caso["personas"], "caps": caso["topes"]})
+    return validar_payload({"expenses": caso["gastos"], "people": caso["personas"], "caps": caso["topes"],
+                            "covered_by": caso.get("cubren")})
 
 
 def reparto(caso):
     entrada = entrada_de(caso)
-    return calcular_reparto(entrada["gastos"], cupos=entrada["cupos"], topes=entrada["topes"], orden=entrada["orden"])
+    return calcular_reparto(entrada["gastos"], cupos=entrada["cupos"], topes=entrada["topes"],
+                            orden=entrada["orden"], cubren=entrada["cubren"])
 
 
 def gasto(nombre, monto, pagador, participantes):
@@ -196,6 +198,8 @@ class ValidarPayloadTests(SimpleTestCase):
         self.assertInvalido({"expenses": [base], "people": [{"name": "Ana", "headcount": 0}]}, "entre 1 y")
         self.assertInvalido({"expenses": [base], "people": [{"name": "Ana"}, {"name": "Ana"}]}, "repetido")
         self.assertInvalido({"expenses": [base], "caps": {"Ana": -1}}, "mayor o igual a 0")
+        self.assertInvalido({"expenses": [base], "covered_by": {"Ana": []}}, "al menos una persona que cubra")
+        self.assertInvalido({"expenses": [base], "covered_by": {"Ana": "Luis"}}, "quienes cubren")
 
 
 class ProcesarGastosViewTests(SimpleTestCase):
@@ -268,7 +272,7 @@ class NotasYTransferenciasTests(SimpleTestCase):
         self.assertEqual(datos["transferencias"], [{"deudor": "Pedro", "acreedor": "Ana", "monto": 22500}])
         self.assertEqual(datos["notas"], [
             "Pedro paga por 3 personas.",
-            "Luis no paga su parte. La diferencia la cubren Pedro y Ana, según lo que le toca a cada uno.",
+            "Luis no paga nada. Lo que falta ($6.000) lo cubren Pedro ($4.500) y Ana ($1.500).",
         ])
 
     def test_sin_excepciones_no_hay_notas(self):
@@ -278,7 +282,7 @@ class NotasYTransferenciasTests(SimpleTestCase):
     def test_tope_cubierto_por_una_sola_persona(self):
         from .services import procesar_gastos
         datos = procesar_gastos({"expenses": [gasto("Cena", 20000, "Ana", ["Ana", "Luis"])], "caps": {"Luis": 4000}})
-        self.assertEqual(datos["notas"], ["Luis paga como máximo $4.000. La diferencia la cubre Ana."])
+        self.assertEqual(datos["notas"], ["Luis paga como máximo $4.000. Lo que falta ($6.000) lo cubre Ana."])
 
 
 class ExportarPdfTests(SimpleTestCase):

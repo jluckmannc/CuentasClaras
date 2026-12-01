@@ -228,14 +228,14 @@ def _personas(pdf: _Documento, resultado: dict):
     personas = [p for p in resultado["personas"] if p.cuota_base > 0 or p.pagado > 0]
     pdf.etiqueta_seccion("Cuánto le tocó a cada uno")
     anchos = (ANCHO - 3 * 36, 36, 36, 36)
-    _encabezado_tabla(pdf, [(anchos[0], "Persona", "L"), (anchos[1], "Le tocaba", "R"),
+    _encabezado_tabla(pdf, [(anchos[0], "Persona", "L"), (anchos[1], "Su parte", "R"),
                             (anchos[2], "Pagó", "R"), (anchos[3], "Resultado", "R")])
     for p in personas:
         extras = []
         if p.cupos > 1:
             extras.append(f"paga por {p.cupos} personas")
         if p.con_tope:
-            extras.append("no paga su parte" if p.cuota == 0 else f"máximo {formatear_pesos(p.cuota)}")
+            extras.append("no paga" if p.cuota == 0 else f"máximo {formatear_pesos(p.cuota)}")
         if p.balance > 0:
             resultado_texto, color = f"Recibe {formatear_pesos(p.balance)}", AZUL
         elif p.balance < 0:
