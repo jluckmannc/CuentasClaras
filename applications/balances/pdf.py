@@ -155,11 +155,12 @@ def _avance(pdf: _Documento, grupos: list) -> bool:
     completo = hechas == len(filas)
     pdf.asegurar_espacio(20)
     y = pdf.get_y()
+    x0, ancho = MARGEN + pdf.c_margin, ANCHO - 2 * pdf.c_margin  # alineado con el texto, como la imagen
     if completo:
         pdf.set_fill_color(*EXITO)
-        pdf.ellipse(MARGEN, y + 1.1, 3.8, 3.8, style="F")
-        _check(pdf, MARGEN, y + 1.1, 3.8)
-        pdf.set_xy(MARGEN + 5.3, y)
+        pdf.ellipse(x0, y + 0.95, 3.8, 3.8, style="F")
+        _check(pdf, x0, y + 0.95, 3.8)
+        pdf.set_xy(x0 + 5.3 - pdf.c_margin, y)
         pdf.fuente("PoppinsMedio", 9.5)
         pdf.cell(ANCHO / 2, 6, "Todo pagado")
     else:
@@ -172,9 +173,9 @@ def _avance(pdf: _Documento, grupos: list) -> bool:
     y += 8
     alto = 1.6
     pdf.set_fill_color(*GRIS_LINEA)
-    pdf.rect(MARGEN, y, ANCHO, alto, style="F", round_corners=True, corner_radius=alto / 2)
+    pdf.rect(x0, y, ancho, alto, style="F", round_corners=True, corner_radius=alto / 2)
     pdf.set_fill_color(*(EXITO if completo else AZUL_OSCURO))
-    pdf.rect(MARGEN, y, max(alto, ANCHO * hechas / len(filas)), alto, style="F",
+    pdf.rect(x0, y, max(alto, ancho * hechas / len(filas)), alto, style="F",
              round_corners=True, corner_radius=alto / 2)
     pdf.set_xy(MARGEN, y + alto + 5)
     return True
@@ -214,6 +215,7 @@ def _transferencias(pdf: _Documento, resultado: dict):
     ancho_monto = 34
     ancho_texto = ANCHO - ancho_monto - 8
     sangria = 6.5 if con_estado else 0  # espacio para la marca de cada transferencia
+    x0 = MARGEN + pdf.c_margin  # donde empieza el nombre (las celdas dejan c_margin)
     pdf.linea()
     for deudor, filas in grupos:
         alto_nombre = pdf.alto_texto(ancho_texto, 6, deudor)
@@ -226,8 +228,10 @@ def _transferencias(pdf: _Documento, resultado: dict):
             hecha = fila["hecha"]
             y = pdf.get_y()
             if con_estado:
-                _marca(pdf, MARGEN, y + 0.9, hecha)
-            alto = _texto_transferencia(pdf, MARGEN + sangria, y, ancho_texto - sangria, fila["acreedor"], hecha)
+                # Centrada en el texto (10 pt en una línea de 6 mm), como en la pantalla.
+                _marca(pdf, x0, y + 0.6, hecha)
+            alto = _texto_transferencia(pdf, x0 + sangria, y, ancho_texto - sangria - pdf.c_margin,
+                                        fila["acreedor"], hecha)
             pdf.set_xy(MARGEN + ANCHO - ancho_monto, y)
             pdf.fuente("PoppinsSemi", 12, GRIS if hecha else AZUL_OSCURO, tachado=hecha)
             pdf.cell(ancho_monto, 6, formatear_pesos(fila["monto"]), align="R")
