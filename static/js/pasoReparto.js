@@ -8,7 +8,7 @@
 // En el código se le sigue llamando "tope" (topesReparto en stateManager.js).
 import { participantsList, gastosList, topesReparto, cubrenReparto, formaCubrir } from './stateManager.js';
 import { formatearPesos, formatearDigitos, enlazarCampoMonto, montoDesdeTexto, marcarProblemaMonto, plural, unirLista } from './format.js';
-import { h, icono, chip, mostrarMensaje, mostrarAviso, enfocarCampo, barraFlotante } from './ui.js';
+import { h, icono, chip, mostrarMensaje, mostrarAviso, enfocarCampo, barraFlotante, confirmar } from './ui.js';
 import { calcularReparto } from './calculos.js';
 import { transicionarLista, girarFlecha, preferirMenosMovimiento } from './animaciones.js';
 
@@ -87,9 +87,8 @@ export function initPasoReparto({ alContinuar, alVolver }) {
   revisarBarra = barraFlotante(el.barra, el.sensor, { puedeFlotar: () => el.editor.classList.contains('hidden') });
 
   el.volver.addEventListener('click', alVolver);
-  el.continuar.addEventListener('click', () => {
-    if (!repartoActual().valido) return;
-    alContinuar();
+  el.continuar.addEventListener('click', async () => {
+    if (await puedeSalirDeReparto()) alContinuar();
   });
 }
 
@@ -101,6 +100,46 @@ export function mostrarPasoReparto() {
 }
 
 export function repartoEsValido() {
+  return repartoActual().valido;
+}
+
+// Si el editor del máximo quedó abierto con cambios: lo que muestra la vista
+// previa todavía no está guardado (el Resultado usaría el máximo anterior).
+function hayCambiosEnEdicion() {
+  const persona = edicion.persona;
+  const guardado = topesReparto[persona] ?? null;
+  if (montoDesdeTexto(el.input.value) !== guardado) return true;
+  const cubrenGuardado = cubrenReparto[persona] ? [...cubrenReparto[persona]].sort().join('\u001f') : null;
+  const cubrenAhora = edicion.cubren ? [...edicion.cubren].sort().join('\u001f') : null;
+  if (cubrenGuardado !== cubrenAhora) return true;
+  return edicion.forma !== (formaCubrir[persona] === 'compartido' ? 'compartido' : 'iguales');
+}
+
+// Antes de avanzar (con Continuar o la barra de pasos). Con un máximo sin
+// guardar, se ofrece guardarlo; si no se puede guardar así, se avisa que se descarta.
+export async function puedeSalirDeReparto() {
+  const persona = edicion.persona;
+  if (persona && !hayCambiosEnEdicion()) cerrarEditor();
+  else if (persona) {
+    const sim = simulacion();
+    if (sim.estado === 'ok') {
+      const ok = await confirmar({
+        titulo: 'Tienes un máximo sin guardar',
+        mensaje: `${persona} pagaría como máximo ${formatearPesos(sim.monto)}, pero todavía no se guarda. ¿Guardarlo y continuar?`,
+        textoConfirmar: 'Guardar y continuar'
+      });
+      if (!ok) return false;
+      guardarMaximo();
+    } else {
+      const ok = await confirmar({
+        titulo: 'Tienes cambios sin guardar',
+        mensaje: `Los cambios al máximo de ${persona} no se pueden guardar así. Si continúas, se descartan.`,
+        textoConfirmar: 'Descartar y continuar'
+      });
+      if (!ok) return false;
+      cerrarEditor();
+    }
+  }
   return repartoActual().valido;
 }
 

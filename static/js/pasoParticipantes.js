@@ -74,12 +74,7 @@ export function initPasoParticipantes({ alContinuar, alRetomar }) {
   });
 
   el.continuar.addEventListener('click', () => {
-    if (participantsList.length < MIN_PARTICIPANTES) {
-      mostrarError(MENSAJE_MINIMO);
-      enfocarCampo(el.input);
-      return;
-    }
-    alContinuar();
+    if (puedeSalirDeParticipantes()) alContinuar();
   });
 
   render();
@@ -89,51 +84,100 @@ export function mostrarPasoParticipantes() {
   render();
 }
 
+// Antes de avanzar (con Continuar o la barra de pasos). Un nombre escrito y sin
+// agregar se agrega: si se escribió, era para agregarlo. Si no se puede (por
+// ejemplo, está repetido), se muestra el motivo y no se avanza.
+export function puedeSalirDeParticipantes() {
+  if (normalizarNombre(el.input.value)) {
+    const nombre = agregarDesdeCampo({ enfocar: false });
+    if (!nombre) return false;
+    mostrarAviso(`Se agregó a ${nombre}`);
+  }
+  if (participantsList.length < MIN_PARTICIPANTES) {
+    mostrarError(MENSAJE_MINIMO);
+    enfocarCampo(el.input);
+    return false;
+  }
+  return true;
+}
+
 // --- Acciones ---------------------------------------------------------------
-function agregarDesdeCampo() {
+// Devuelve el nombre agregado, o null si no se pudo (y muestra el motivo).
+function agregarDesdeCampo({ enfocar = true } = {}) {
   const nombre = normalizarNombre(el.input.value);
 
   if (!nombre) {
     el.input.value = '';
     mostrarError('Escribe un nombre para agregarlo.');
     enfocarCampo(el.input);
-    return;
+    return null;
   }
 
   const existente = participantsList.find((p) => claveNombre(p.nombre) === claveNombre(nombre));
   if (existente) {
     mostrarError(`${existente.nombre} ya está en la lista. Si es otra persona, agrega una inicial o apellido.`);
     enfocarCampo(el.input, { seleccionar: true });
-    return;
+    return null;
   }
 
   participantsList.push({ id: Date.now(), nombre, cupos: 1 });
   el.input.value = '';
-  enfocarCampo(el.input);
+  if (enfocar) enfocarCampo(el.input);
   limpiarError();
   renderAnimado();
+  return nombre;
+}
+
+// Todo lo que cambia al quitar a alguien, para decirlo antes de confirmar.
+function efectosDeQuitar(nombre) {
+  const soloSuyo = (g) => g.payer !== nombre && g.participants.length > 0 && g.participants.every((p) => p === nombre);
+  const pagados = gastosList.filter((g) => g.payer === nombre);
+  const soloSuyos = gastosList.filter(soloSuyo);
+  const recalculados = gastosList.filter((g) => g.payer !== nombre && g.participants.includes(nombre) && !soloSuyo(g));
+  const transferencias = pagosHechos.filter((p) => p.deudor === nombre || p.acreedor === nombre);
+  const tieneMaximo = topesReparto[nombre] !== undefined && topesReparto[nombre] !== null;
+  // Máximos de otros que esta persona ayudaba a cubrir: quiénes los cubrirán ahora.
+  const cubria = Object.entries(cubrenReparto)
+    .filter(([otro, quienes]) => otro !== nombre && topesReparto[otro] !== undefined && quienes.includes(nombre))
+    .map(([otro, quienes]) => ({ otro, quedan: quienes.filter((q) => q !== nombre) }));
+  return { pagados, soloSuyos, recalculados, transferencias, tieneMaximo, cubria };
+}
+
+function mensajeAlQuitar(nombre, e) {
+  const partes = [];
+  const p = e.pagados.length;
+  const s = e.soloSuyos.length;
+  if (p && s) {
+    partes.push(`se borrarán ${p + s} gastos (${plural(p, 'que pagó', 'que pagó')} y ${s} que ${s === 1 ? 'era solo suyo' : 'eran solo suyos'})`);
+  } else if (p) {
+    partes.push(p === 1 ? 'se borrará el gasto que pagó' : `se borrarán los ${p} gastos que pagó`);
+  } else if (s) {
+    partes.push(s === 1 ? 'se borrará un gasto que era solo suyo' : `se borrarán ${s} gastos que eran solo suyos`);
+  }
+  const r = e.recalculados.length;
+  if (r) partes.push(`${plural(r, 'gasto')} se ${r === 1 ? 'dividirá' : 'dividirán'} entre los demás`);
+  const t = e.transferencias.length;
+  if (t) partes.push(t === 1 ? 'se borrará una transferencia ya hecha' : `se borrarán ${t} transferencias ya hechas`);
+  if (e.tieneMaximo) partes.push('se quitará su máximo');
+
+  const frases = partes.length ? [`Si quitas a ${nombre}, ${unirLista(partes)}.`] : [];
+  e.cubria.forEach(({ otro, quedan }) => {
+    frases.push(quedan.length
+      ? `Lo que no paga ${otro} con su máximo lo ${quedan.length === 1 ? 'cubrirá solo' : 'cubrirán'} ${unirLista(quedan)}.`
+      : `Lo que no paga ${otro} con su máximo lo cubría solo ${nombre}: ahora lo cubrirán todos los demás.`);
+  });
+  if (e.cubria.length) frases.push('Puedes cambiarlo en Reparto.');
+  return frases.join(' ');
 }
 
 async function quitarParticipante(nombre) {
-  const pagados = gastosList.filter((g) => g.payer === nombre);
-  const participa = gastosList.filter((g) => g.payer !== nombre && g.participants.includes(nombre));
-  const transferencias = pagosHechos.filter((p) => p.deudor === nombre || p.acreedor === nombre);
-  const avisar = pagados.length || participa.length || transferencias.length;
+  const mensaje = mensajeAlQuitar(nombre, efectosDeQuitar(nombre));
+  const avisar = Boolean(mensaje);
 
   if (avisar) {
-    const partes = [];
-    if (pagados.length) partes.push(`se borrará${pagados.length === 1 ? ' el gasto que pagó' : `n los ${pagados.length} gastos que pagó`}`);
-    if (participa.length) partes.push(`dejará de contar en ${plural(participa.length, 'gasto')}`);
-    if (transferencias.length) {
-      partes.push(transferencias.length === 1
-        ? 'se borrará una transferencia ya hecha'
-        : `se borrarán ${transferencias.length} transferencias ya hechas`);
-    }
-    const dondeAparece = pagados.length || participa.length ? 'ya aparece en los gastos' : 'ya tiene transferencias hechas';
-
     const ok = await confirmar({
       titulo: `¿Quitar a ${nombre}?`,
-      mensaje: `${nombre} ${dondeAparece}. Si lo quitas, ${unirLista(partes)}.`,
+      mensaje,
       textoConfirmar: 'Quitar',
       peligro: true
     });
@@ -168,7 +212,7 @@ async function quitarParticipante(nombre) {
   renderAnimado();
   limpiar();
   if (avisar) {
-    mostrarAviso(`${nombre} fue quitado del grupo`);
+    mostrarAviso(`Listo, ${nombre} ya no está en el grupo`);
   }
   enfocarCampo(el.input);
 }

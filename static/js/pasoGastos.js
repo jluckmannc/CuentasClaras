@@ -251,6 +251,11 @@ function guardar() {
   enfocarTexto(el.nombre, { preventScroll: true });
 }
 
+// Antes de avanzar (con Continuar o la barra de pasos).
+export function puedeSalirDeGastos() {
+  return puedeSalir();
+}
+
 async function puedeSalir() {
   if (editando) {
     return confirmar({
