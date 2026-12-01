@@ -39,25 +39,38 @@ export function motivoAjusteMonto(texto) {
   return '';
 }
 
+// Parte decimal que se escribió después de la coma (",56"). Se deja a la vista
+// mientras se escribe —si se borrara, los dígitos siguientes se sumarían a los
+// pesos: "1234,5" pasaría a $12.345—, pero no cuenta y se quita al salir del campo.
+function colaDecimal(texto) {
+  const coma = texto.indexOf(',');
+  return coma >= 0 ? `,${texto.slice(coma + 1).replace(/\D/g, '')}` : '';
+}
+
 // Formatea un campo de monto mientras se escribe (30000 -> 30.000) sin mover el cursor.
 export function enlazarCampoMonto(input, alCambiar = null) {
   if (!input || input.dataset.montoEnlazado === 'true') return;
+  let ultimoMotivo = '';
 
   input.addEventListener('input', () => {
     const texto = input.value;
     const motivo = motivoAjusteMonto(texto);
-    if (motivo) mostrarAviso(motivo);
+    if (motivo && motivo !== ultimoMotivo) mostrarAviso(motivo);
+    ultimoMotivo = motivo;
+
+    // Posición del cursor contada en dígitos y coma, que son lo que se conserva.
     const cursor = input.selectionStart ?? texto.length;
-    const digitosAntesDelCursor = digitosMonto(texto.slice(0, cursor)).length;
-    const formateado = formatearDigitos(digitosMonto(texto));
+    const significativos = (valor) => (valor.match(/[\d,]/g) || []).length;
+    const antesDelCursor = significativos(texto.slice(0, cursor));
+    const formateado = formatearDigitos(digitosMonto(texto)) + colaDecimal(texto);
 
     if (formateado !== texto) {
       input.value = formateado;
       if (document.activeElement === input) {
         let posicion = 0;
         let vistos = 0;
-        while (posicion < formateado.length && vistos < digitosAntesDelCursor) {
-          if (/\d/.test(formateado[posicion])) vistos += 1;
+        while (posicion < formateado.length && vistos < antesDelCursor) {
+          if (/[\d,]/.test(formateado[posicion])) vistos += 1;
           posicion += 1;
         }
         input.setSelectionRange(posicion, posicion);
@@ -65,6 +78,12 @@ export function enlazarCampoMonto(input, alCambiar = null) {
     }
 
     alCambiar?.(montoDesdeTexto(input.value));
+  });
+
+  input.addEventListener('blur', () => {
+    if (!input.value.includes(',')) return;
+    input.value = formatearDigitos(digitosMonto(input.value));
+    ultimoMotivo = '';
   });
 
   input.dataset.montoEnlazado = 'true';
