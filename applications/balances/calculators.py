@@ -29,6 +29,14 @@ previa del paso 3; ambos deben dar exactamente los mismos montos):
    puede diferir en algunos pesos del total de la persona.
 5. Transferencias: primero se emparejan deudas y créditos del mismo monto;
    luego se cruza siempre la deuda más grande con el crédito más grande.
+6. Pagos ya hechos (transferencias marcadas como hechas): se descuentan en el
+   orden en que se hicieron. Si un pago calza con una transferencia pendiente
+   (mismas personas y monto igual o menor), se le resta. Si no calza (porque
+   un gasto cambió después de pagar), se recalculan las pendientes sobre los
+   saldos que quedan. Así, marcar una transferencia como hecha nunca cambia
+   las demás, y si después se corrige un gasto solo queda la diferencia.
+   Ej.: Esteban le pasó $1.000 a Camila y luego se corrige un gasto: ahora le
+   debía $1.100, así que queda pendiente "Esteban le transfiere $100 a Camila".
 """
 
 from __future__ import annotations
@@ -223,14 +231,36 @@ def _aplicar_topes(personas: list[Persona], cubren: dict[str, list[str]],
                 q.cuota += monto
 
 
-def calcular_transferencias(personas: list[Persona]) -> list[dict]:
+def calcular_transferencias(personas: list[Persona], pagos: list[dict] = ()) -> list[dict]:
     """
-    Quién le paga a quién para dejar todos los balances en cero.
-    Devuelve [{"deudor", "acreedor", "monto"}].
+    Quién le paga a quién para dejar todos los balances en cero, descontando
+    los pagos ya hechos (regla 6).
+
+    `pagos`: [{"deudor", "acreedor", "monto"}] en el orden en que se hicieron.
+    Devuelve las transferencias pendientes: [{"deudor", "acreedor", "monto"}].
     """
-    posicion = {p.nombre: i for i, p in enumerate(personas)}
-    deudores = [[p.nombre, -p.balance] for p in personas if p.balance < 0]
-    acreedores = [[p.nombre, p.balance] for p in personas if p.balance > 0]
+    orden = [p.nombre for p in personas]
+    saldos = {p.nombre: p.balance for p in personas}
+    pendientes = _transferencias_minimas(saldos, orden)
+    for pago in pagos:
+        saldos[pago["deudor"]] += pago["monto"]
+        saldos[pago["acreedor"]] -= pago["monto"]
+        calza = next((t for t in pendientes
+                      if t["deudor"] == pago["deudor"] and t["acreedor"] == pago["acreedor"]), None)
+        if calza and calza["monto"] >= pago["monto"]:
+            calza["monto"] -= pago["monto"]
+            if not calza["monto"]:
+                pendientes.remove(calza)
+        else:
+            pendientes = _transferencias_minimas(saldos, orden)
+    return pendientes
+
+
+def _transferencias_minimas(saldos: dict[str, int], orden: list[str]) -> list[dict]:
+    """Reglas de la 5: pocas transferencias para dejar los saldos en cero (desempate: orden del grupo)."""
+    posicion = {nombre: i for i, nombre in enumerate(orden)}
+    deudores = [[nombre, -saldo] for nombre, saldo in saldos.items() if saldo < 0]
+    acreedores = [[nombre, saldo] for nombre, saldo in saldos.items() if saldo > 0]
     transferencias = []
 
     def ordenar(lista):
@@ -262,6 +292,39 @@ def calcular_transferencias(personas: list[Persona]) -> list[dict]:
         acreedores = [a for a in acreedores if a[1] > 0]
 
     return transferencias
+
+
+def filas_por_deudor(personas: list[Persona], pagos: list[dict], pendientes: list[dict]) -> list[tuple[str, list[dict]]]:
+    """
+    Lo ya pagado y lo pendiente, agrupado por quien transfiere: [(deudor, filas)].
+    Cada fila: {"deudor", "acreedor", "monto", "hecha", "pago"} ("pago" es la
+    posición en `pagos`; None si está pendiente).
+
+    El orden no cambia al marcar una transferencia: grupos y filas siguen el
+    orden de las transferencias sin pagos (las de siempre) y, para lo que no
+    está ahí, el orden del grupo. Con la misma persona, lo hecho va antes que
+    lo pendiente. Lo replica `filasPorDeudor` en static/js/calculos.js.
+    """
+    orden = [p.nombre for p in personas]
+    posicion = {nombre: i for i, nombre in enumerate(orden)}
+    base = _transferencias_minimas({p.nombre: p.balance for p in personas}, orden)
+    lugar_par = {(t["deudor"], t["acreedor"]): i for i, t in enumerate(base)}
+    lugar_deudor: dict[str, int] = {}
+    for t in base:
+        lugar_deudor.setdefault(t["deudor"], len(lugar_deudor))
+
+    filas = [{"deudor": p["deudor"], "acreedor": p["acreedor"], "monto": p["monto"], "hecha": True, "pago": i}
+             for i, p in enumerate(pagos)]
+    filas += [{**t, "hecha": False, "pago": None} for t in pendientes]
+
+    def lugar_fila(fila):
+        par = lugar_par.get((fila["deudor"], fila["acreedor"]), len(base) + posicion[fila["acreedor"]])
+        return par, 0 if fila["hecha"] else 1
+
+    grupos: dict[str, list[dict]] = {}
+    for fila in sorted(filas, key=lugar_fila):  # estable: los pagos quedan en el orden en que se hicieron
+        grupos.setdefault(fila["deudor"], []).append(fila)
+    return sorted(grupos.items(), key=lambda grupo: lugar_deudor.get(grupo[0], len(base) + posicion[grupo[0]]))
 
 
 def agrupar_por_acreedor(transferencias: list[dict]) -> dict:

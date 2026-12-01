@@ -12,7 +12,8 @@ formato anterior):
   "people": [{"name": "Camila", "headcount": 1}, {"name": "Pedro", "headcount": 3}],
   "caps": {"Camila": 5000},
   "covered_by": {"Camila": ["Pedro"]},
-  "cover_split": {"Camila": "shared"}
+  "cover_split": {"Camila": "shared"},
+  "payments": [{"from": "Pedro", "to": "Camila", "amount": 10000}]
 }
 
 - headcount: cuántas personas cubre (1 a MAX_HEADCOUNT).
@@ -24,6 +25,8 @@ formato anterior):
   gasto lo cubren quienes lo compartieron con esa persona).
 - tip (opcional, en cada gasto): cuánto de expense_amount es propina. Solo se
   usa para mostrarlo en el PDF; el cálculo usa expense_amount.
+- payments (opcional): transferencias ya hechas, en el orden en que se
+  hicieron. Se descuentan de lo pendiente (ver regla 6 de calculators.py).
 """
 
 from __future__ import annotations
@@ -32,6 +35,8 @@ MAX_GASTOS = 500
 MAX_PERSONAS = 200
 MAX_HEADCOUNT = 50
 MAX_LARGO_NOMBRE = 100
+MAX_PAGOS = 1000
+MAX_MONTO_PAGO = 10**12
 
 
 class PayloadInvalido(ValueError):
@@ -146,4 +151,30 @@ def validar_payload(datos) -> dict:
     compartido = {nombre for nombre, forma in cover_split.items() if forma == "shared"}
 
     return {"gastos": gastos, "cupos": cupos, "topes": topes, "orden": orden, "cubren": cubren,
-            "compartido": compartido}
+            "compartido": compartido, "pagos": _validar_pagos(datos.get("payments"), orden, gastos)}
+
+
+def _validar_pagos(payments, orden: list[str], gastos: list[dict]) -> list[dict]:
+    """payments: [{"from", "to", "amount"}] -> [{"deudor", "acreedor", "monto"}], en el mismo orden."""
+    if payments is None:
+        return []
+    if not isinstance(payments, list) or len(payments) > MAX_PAGOS:
+        raise PayloadInvalido("La lista de transferencias hechas no es válida.")
+    grupo = set(orden)
+    for gasto in gastos:
+        grupo.add(gasto["payer"])
+        grupo.update(gasto["participants"])
+
+    pagos = []
+    for pago in payments:
+        if not isinstance(pago, dict):
+            raise PayloadInvalido("La lista de transferencias hechas no es válida.")
+        de, a, monto = pago.get("from"), pago.get("to"), pago.get("amount")
+        if not _nombre_valido(de) or not _nombre_valido(a) or de == a:
+            raise PayloadInvalido("Cada transferencia hecha debe indicar quién la hizo y a quién.")
+        if de not in grupo or a not in grupo:
+            raise PayloadInvalido("Hay una transferencia hecha de alguien que no está en el grupo.")
+        if not _es_entero(monto) or not 0 < monto <= MAX_MONTO_PAGO:
+            raise PayloadInvalido("Cada transferencia hecha debe tener un monto entero mayor a 0.")
+        pagos.append({"deudor": de, "acreedor": a, "monto": monto})
+    return pagos

@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from .calculators import Persona, agrupar_por_acreedor, calcular_reparto, calcular_transferencias
+from .calculators import (
+    Persona,
+    agrupar_por_acreedor,
+    calcular_reparto,
+    calcular_transferencias,
+    filas_por_deudor,
+)
 from .validators import validar_payload
 
 
@@ -35,10 +41,15 @@ def calcular(datos) -> dict:
         cubren=entrada["cubren"],
         compartido=entrada["compartido"],
     )
+    pagos = entrada["pagos"]
+    transferencias = calcular_transferencias(personas, pagos)
     return {
         "gastos": entrada["gastos"],
         "personas": personas,
-        "transferencias": calcular_transferencias(personas),
+        "pagos": pagos,
+        "transferencias": transferencias,
+        # Lo hecho y lo pendiente, agrupado por quien transfiere (lo usa el PDF).
+        "filas": filas_por_deudor(personas, pagos, transferencias),
         "total": sum(g["expense_amount"] for g in entrada["gastos"]),
         "notas": notas_del_reparto(personas, entrada["compartido"]),
     }
@@ -125,8 +136,10 @@ def procesar_gastos(datos) -> dict:
             }
             for p in personas
         ],
-        # Quién le paga a quién, en el orden del cálculo.
+        # Quién le paga a quién (lo pendiente, ya descontados los pagos hechos).
         "transferencias": transferencias,
+        # Transferencias ya hechas, en el orden en que se hicieron.
+        "pagos": resultado["pagos"],
         # Excepciones explicadas en palabras (cupos, montos máximos).
         "notas": resultado["notas"],
     }

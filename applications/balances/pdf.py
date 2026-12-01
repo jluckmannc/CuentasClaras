@@ -120,41 +120,68 @@ def _encabezado(pdf: _Documento, resultado: dict, fecha):
     pdf.cell(ANCHO, 6, detalle, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
 
-def _por_deudor(transferencias: list[dict]) -> list[tuple[str, list[dict]]]:
-    grupos: dict[str, list[dict]] = {}
-    for t in transferencias:
-        grupos.setdefault(t["deudor"], []).append(t)
-    return list(grupos.items())
+def _marca_hecha(pdf: _Documento, x: float, y: float):
+    """Círculo con un check, como la marca de "hecha" en la pantalla."""
+    pdf.set_fill_color(*AZUL_OSCURO)
+    pdf.ellipse(x, y, 4.2, 4.2, style="F")
+    pdf.set_draw_color(255, 255, 255)
+    pdf.set_line_width(0.5)
+    pdf.polyline([(x + 1.1, y + 2.2), (x + 1.8, y + 2.9), (x + 3.1, y + 1.4)])
+
+
+def _avance(pdf: _Documento, resultado: dict):
+    """Con transferencias ya hechas: "1 de 3 hechas · Faltan $12.000" (o "Todo pagado")."""
+    hechas = len(resultado["pagos"])
+    if not hechas:
+        return
+    pendientes = resultado["transferencias"]
+    if pendientes:
+        falta = formatear_pesos(sum(t["monto"] for t in pendientes))
+        texto = f"{hechas} de {hechas + len(pendientes)} hechas · Faltan {falta}"
+    else:
+        texto = "Todo pagado: todas las transferencias están hechas."
+    pdf.fuente("Poppins", 9.5, GRIS)
+    pdf.cell(ANCHO, 6, texto, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.ln(1)
 
 
 def _transferencias(pdf: _Documento, resultado: dict):
     pdf.etiqueta_seccion("Quién le paga a quién")
 
-    grupos = _por_deudor(resultado["transferencias"])
+    # Lo ya hecho (con su marca) y lo pendiente, agrupado por quien transfiere.
+    grupos = resultado["filas"]
     if not grupos:
         pdf.fuente("Poppins", 10.5)
         pdf.multi_cell(ANCHO, 6, "Nadie le debe a nadie: cada uno pagó justo lo suyo.",
                        new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         return
 
+    _avance(pdf, resultado)
     ancho_monto = 34
     ancho_texto = ANCHO - ancho_monto - 8
+    sangria = 6.5  # espacio para la marca de "hecha"
     pdf.linea()
-    for deudor, pagos in grupos:
+    for deudor, filas in grupos:
         alto_nombre = pdf.alto_texto(ancho_texto, 6, deudor)
-        pdf.asegurar_espacio(alto_nombre + 7 * len(pagos) + 6)
+        pdf.asegurar_espacio(alto_nombre + 7 * len(filas) + 6)
         pdf.ln(3)
-        pdf.fuente("PoppinsSemi", 11.5)
+        todas_hechas = all(fila["hecha"] for fila in filas)
+        pdf.fuente("PoppinsSemi", 11.5, GRIS if todas_hechas else AZUL_OSCURO)
         pdf.multi_cell(ancho_texto, 6, deudor, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-        for pago in pagos:
+        for fila in filas:
+            hecha = fila["hecha"]
+            x = MARGEN + (sangria if hecha else 0)
+            texto = f"ya le transfirió a {fila['acreedor']}" if hecha else f"le transfiere a {fila['acreedor']}"
             pdf.fuente("Poppins", 10, GRIS)
-            texto = f"le transfiere a {pago['acreedor']}"
-            alto = max(pdf.alto_texto(ancho_texto, 6, texto), 6)
+            alto = max(pdf.alto_texto(ancho_texto - (x - MARGEN), 6, texto), 6)
             y = pdf.get_y()
-            pdf.multi_cell(ancho_texto, 6, texto, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+            if hecha:
+                _marca_hecha(pdf, MARGEN, y + 0.9)
+            pdf.set_xy(x, y)
+            pdf.multi_cell(ancho_texto - (x - MARGEN), 6, texto, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
             pdf.set_xy(MARGEN + ANCHO - ancho_monto, y)
-            pdf.fuente("PoppinsSemi", 12)
-            pdf.cell(ancho_monto, 6, formatear_pesos(pago["monto"]), align="R")
+            pdf.fuente("PoppinsSemi", 12, GRIS if hecha else AZUL_OSCURO)
+            pdf.cell(ancho_monto, 6, formatear_pesos(fila["monto"]), align="R")
             pdf.set_xy(MARGEN, y + alto + 0.5)
         pdf.ln(2.5)
         pdf.linea()
