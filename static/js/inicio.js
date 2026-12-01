@@ -9,15 +9,15 @@
 //   guardado), y los de cupos y propina se pueden tocar;
 // - si hay una cuenta guardada en este dispositivo, ofrece continuarla.
 //
-// home.html pone la clase `cc-js` en <html> si no se pidió reducir movimiento.
-// Sin ella, todo se muestra en su estado final y sin animaciones.
+// Aparecer al bajar y la línea que se llena están en aparecer.js (también los
+// usa la página "Sobre el proyecto"). Sin la clase `cc-js` en <html> (reducir
+// movimiento o sin JavaScript), todo se muestra en su estado final y sin animaciones.
 import { formatearPesos, plural } from './format.js';
 import { leerGuardado } from './guardado.js';
 import { latir } from './animaciones.js';
 import { repartirEntero } from './calculos.js';
+import { animar, revelarAlBajar, llenarLinea } from './aparecer.js';
 
-window.ccInicioListo = true;
-const animar = document.documentElement.classList.contains('cc-js') && 'IntersectionObserver' in window;
 const esperar = (ms) => new Promise((resolver) => window.setTimeout(resolver, ms));
 
 // --- Utilidades ---------------------------------------------------------------------
@@ -60,45 +60,6 @@ function contar(elemento, desde, hasta, ms = 650) {
     if (avance < 1) requestAnimationFrame(paso);
   };
   requestAnimationFrame(paso);
-}
-
-// --- Aparecer al bajar ------------------------------------------------------------------
-function revelarAlBajar() {
-  const elementos = [...document.querySelectorAll('[data-aparecer]')];
-  // Al terminar, se quita el atributo: así el elemento recupera sus propias
-  // transiciones (por ejemplo, la del botón al presionarlo).
-  const limpiar = (elemento) => {
-    elemento.removeAttribute('data-aparecer');
-    elemento.classList.remove('cc-visible');
-    elemento.style.removeProperty('--retraso');
-  };
-  if (!animar) {
-    elementos.forEach(limpiar);
-    return;
-  }
-
-  const observador = new IntersectionObserver(
-    (entradas) => {
-      const nuevos = entradas
-        .filter((e) => e.isIntersecting)
-        .map((e) => e.target)
-        .sort((a, b) => {
-          const ra = a.getBoundingClientRect();
-          const rb = b.getBoundingClientRect();
-          return ra.top - rb.top || ra.left - rb.left;
-        });
-      // Los que aparecen juntos lo hacen uno tras otro.
-      nuevos.forEach((elemento, i) => {
-        observador.unobserve(elemento);
-        const retraso = Math.min(i, 5) * 90;
-        elemento.style.setProperty('--retraso', `${retraso}ms`);
-        elemento.classList.add('cc-visible');
-        window.setTimeout(() => limpiar(elemento), retraso + 800);
-      });
-    },
-    { threshold: 0.12, rootMargin: '0px 0px -6% 0px' }
-  );
-  elementos.forEach((elemento) => observador.observe(elemento));
 }
 
 // --- Tarjeta de ejemplo del resultado ------------------------------------------------------
@@ -166,70 +127,6 @@ function iniciarEjemplo() {
     await esperar(700);
     nota?.classList.add('cc-visible');
   });
-}
-
-// --- Cómo funciona: la línea se llena con el scroll -------------------------------------------
-function lineaDePasos() {
-  const linea = document.getElementById('inicio-linea');
-  if (!linea) return;
-  const pasos = [...linea.querySelectorAll('.cc-linea-paso')];
-  const marcas = pasos.map((paso) => paso.querySelector('.cc-linea-marca'));
-  let medidas = null;
-
-  // Centro de cada número, medido desde el borde superior de la línea.
-  const medir = () => {
-    const base = linea.getBoundingClientRect().top + window.scrollY;
-    const centros = marcas.map((m) => {
-      const r = m.getBoundingClientRect();
-      return r.top + window.scrollY + r.height / 2 - base;
-    });
-    medidas = { base, centros };
-    linea.style.setProperty('--linea-inicio', `${centros[0]}px`);
-    linea.style.setProperty('--linea-alto', `${centros.at(-1) - centros[0]}px`);
-  };
-
-  const pintar = (punto) => {
-    const { centros } = medidas;
-    linea.style.setProperty('--linea-relleno', `${Math.max(0, Math.min(centros.at(-1), punto) - centros[0])}px`);
-    pasos.forEach((paso, i) => {
-      const activo = punto >= centros[i] - 2;
-      const siguiente = i < centros.length - 1 ? centros[i + 1] : centros[i] + 48;
-      if (activo && !paso.classList.contains('cc-paso-activo') && animar) latir(marcas[i], { escala: 1.15 });
-      paso.classList.toggle('cc-paso-activo', activo);
-      paso.classList.toggle('cc-paso-hecho', activo && punto >= siguiente - 2);
-    });
-  };
-
-  if (!animar) {
-    medir();
-    pintar(Number.POSITIVE_INFINITY);
-    window.addEventListener('resize', () => {
-      medir();
-      pintar(Number.POSITIVE_INFINITY);
-    });
-    return;
-  }
-
-  // La línea avanza hasta el punto que está al 60% de la pantalla.
-  let pendiente = false;
-  const actualizar = () => {
-    pendiente = false;
-    if (!medidas) medir();
-    pintar(window.scrollY + window.innerHeight * 0.6 - medidas.base);
-  };
-  const programar = () => {
-    if (pendiente) return;
-    pendiente = true;
-    requestAnimationFrame(actualizar);
-  };
-  const remedir = () => {
-    medidas = null;
-    programar();
-  };
-  window.addEventListener('scroll', programar, { passive: true });
-  window.addEventListener('resize', remedir);
-  if (window.ResizeObserver) new ResizeObserver(remedir).observe(linea);
-  programar();
 }
 
 // --- Casos -----------------------------------------------------------------------------------
@@ -435,6 +332,6 @@ function ofrecerRetomar() {
 
 ofrecerRetomar();
 iniciarEjemplo();
-lineaDePasos();
+llenarLinea(document.getElementById('inicio-linea'));
 iniciarCasos();
 revelarAlBajar();

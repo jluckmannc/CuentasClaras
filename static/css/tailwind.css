@@ -389,7 +389,7 @@
 }
 
 /* ======================================================================== */
-/* Página de inicio (templates/static_pages/home.html, static/js/inicio.js)  */
+/* Inicio y "Sobre el proyecto" (home.html, about.html; inicio.js, aparecer.js) */
 /* Sin adornos de plantilla: los ejemplos son piezas reales de la app.       */
 /* ======================================================================== */
 @layer components {
@@ -588,6 +588,16 @@
   opacity: 1;
   transform: none;
 }
+/* Ilustraciones que entran desde su lado (about.html). En el celular entran
+   hacia arriba como el resto, porque van debajo del texto. */
+@media (min-width: 768px) {
+  .cc-js [data-aparecer='izquierda'] {
+    transform: translateX(-32px);
+  }
+  .cc-js [data-aparecer='derecha'] {
+    transform: translateX(32px);
+  }
+}
 /* Piezas de los ejemplos que entran cuando les toca */
 .cc-js .cc-oculto {
   opacity: 0;
@@ -618,6 +628,57 @@
   .cc-msj,
   .cc-globo,
   .cc-formato {
+    transition: none;
+  }
+}
+
+/* --- "Sobre el proyecto": capítulos de la historia --------------------------- */
+@layer components {
+  /* Marca de la línea en forma de punto (sin número) */
+  .cc-linea-punto {
+    @apply mt-1 h-4 w-4 justify-self-center;
+  }
+  .cc-capitulo {
+    @apply pb-14 md:pb-24;
+  }
+  .cc-capitulo-cuerpo {
+    @apply grid gap-8 md:grid-cols-[minmax(0,1fr)_18rem] md:gap-12 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-16;
+  }
+  /* En pantallas anchas, la ilustración va a la izquierda en los capítulos 1 y 3 */
+  .cc-capitulo-imagen-izquierda {
+    @apply md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[24rem_minmax(0,1fr)];
+  }
+  .cc-capitulo-imagen-izquierda > .cc-ilustracion {
+    @apply md:order-first;
+  }
+  .cc-capitulo-etiqueta {
+    @apply text-sm font-medium text-primary;
+  }
+  .cc-capitulo-titulo {
+    @apply mt-1 font-title text-2xl font-bold tracking-[-0.01em] text-primary-dark md:text-3xl;
+  }
+  .cc-capitulo-texto {
+    @apply mt-4 max-w-xl space-y-4 text-base leading-relaxed text-neutral-mid md:text-[17px];
+  }
+  .cc-ilustracion {
+    @apply w-full max-w-sm overflow-hidden rounded-2xl bg-primary-light md:max-w-none;
+  }
+  .cc-ilustracion img {
+    @apply block h-auto w-full;
+    transition: transform 700ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  @media (hover: hover) {
+    .cc-ilustracion:hover img {
+      transform: scale(1.03);
+    }
+  }
+  .cc-retrato {
+    @apply h-36 w-36 rounded-full bg-primary-light ring-8 ring-primary-light md:h-52 md:w-52;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-ilustracion img {
     transition: none;
   }
 }

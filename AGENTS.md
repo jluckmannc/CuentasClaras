@@ -87,7 +87,9 @@ CuentasClaras/
 │       ├── ui.js                 # utilidades de interfaz compartidas
 │       ├── stateManager.js       # estado en memoria + datos demo
 │       ├── apiService.js         # fetch al backend (CSRF y errores)
-│       └── inicio.js             # página de inicio: tarjeta de ejemplo y "Tu última cuenta"
+│       ├── inicio.js             # página de inicio: ejemplos animados y "Tu última cuenta"
+│       ├── acerca.js             # página "Sobre el proyecto"
+│       └── aparecer.js           # animaciones al bajar (inicio y "Sobre el proyecto")
 ├── templates/
 │   ├── base.html
 │   ├── balances/
