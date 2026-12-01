@@ -173,8 +173,6 @@ export function confirmar({ titulo, mensaje, textoConfirmar = 'Confirmar', pelig
   aceptar.textContent = textoConfirmar;
   aceptar.classList.toggle('cc-boton-peligro', peligro);
   aceptar.classList.add('cc-boton-primario');
-  abrirModal(modal, modal.firstElementChild);
-  aceptar.focus();
 
   return new Promise((resolver) => {
     const cerrar = (resultado) => {
@@ -201,6 +199,11 @@ export function confirmar({ titulo, mensaje, textoConfirmar = 'Confirmar', pelig
       if (evento.target === modal) cerrar(false);
     };
     document.addEventListener('keydown', alTeclear, true);
+
+    // Atrás del navegador lo cancela (ver cancelarModalAbierto en animaciones.js).
+    abrirModal(modal, modal.firstElementChild, { alCancelar: () => cerrar(false) });
+    // Si borra algo, el foco parte en Cancelar: Enter no borra por accidente.
+    (peligro ? cancelar : aceptar).focus();
   });
 }
 

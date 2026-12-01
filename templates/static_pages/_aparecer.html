@@ -1,0 +1,8 @@
+<!-- Con JavaScript y sin "reducir movimiento", los bloques aparecen al bajar
+     (static/js/aparecer.js). Si el módulo no carga, se muestran igual a los 2,5 s. -->
+<script>
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.documentElement.classList.add('cc-js');
+    window.setTimeout(() => { if (!window.ccAparecerListo) document.documentElement.classList.remove('cc-js'); }, 2500);
+  }
+</script>

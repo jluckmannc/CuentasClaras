@@ -14,6 +14,13 @@ previa del paso 3; ambos deben dar exactamente los mismos montos):
    quienes se eligieron para cubrirlo; si no se eligió a nadie en particular,
    todos los demás que tienen gastos. Ej.: faltan $10.000 y cubren Bruno y
    Carla -> $5.000 cada uno, aunque a Bruno le toque más que a Carla.
+   También se puede repartir "según lo que compartieron con esa persona": lo
+   que falta se divide entre los gastos de quien tiene tope (según lo que le
+   tocaba en cada uno) y lo de cada gasto lo cubren quienes lo compartieron
+   con ella. Ej.: Andrés debe $30.000 de carne (con Bruno) y $10.000 de
+   verduras (con Bruno y Carla) y paga como máximo $30.000: de los $10.000
+   que faltan, $7.500 son de carne (Bruno) y $2.500 de verduras (Bruno y Carla
+   $1.250 cada uno) -> Bruno $8.750 y Carla $1.250.
 4. Todo es en pesos enteros y con aritmética exacta. Primero se suma lo que
    le toca a cada uno en todos los gastos como fracción exacta y se redondea
    una sola vez al final, con el método del resto mayor (empate: el que
@@ -22,6 +29,14 @@ previa del paso 3; ambos deben dar exactamente los mismos montos):
    puede diferir en algunos pesos del total de la persona.
 5. Transferencias: primero se emparejan deudas y créditos del mismo monto;
    luego se cruza siempre la deuda más grande con el crédito más grande.
+6. Pagos ya hechos (transferencias marcadas como hechas): se descuentan en el
+   orden en que se hicieron. Si un pago calza con una transferencia pendiente
+   (mismas personas y monto igual o menor), se le resta. Si no calza (porque
+   un gasto cambió después de pagar), se recalculan las pendientes sobre los
+   saldos que quedan. Así, marcar una transferencia como hecha nunca cambia
+   las demás, y si después se corrige un gasto solo queda la diferencia.
+   Ej.: Esteban le pasó $1.000 a Camila y luego se corrige un gasto: ahora le
+   debía $1.100, así que queda pendiente "Esteban le transfiere $100 a Camila".
 """
 
 from __future__ import annotations
@@ -45,6 +60,7 @@ class Persona:
     tope: int | None = None
     con_tope: bool = False       # el tope efectivamente lo limitó
     detalle: list = field(default_factory=list)  # [(nombre_gasto, monto)]
+    pesos_gasto: list = field(default_factory=list)  # [(índice del gasto, parte exacta en ese gasto)]
 
     @property
     def balance(self) -> int:
@@ -79,7 +95,8 @@ def participantes_unicos(gasto: dict) -> list[str]:
 def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
                      topes: dict[str, int] | None = None,
                      orden: list[str] | None = None,
-                     cubren: dict[str, list[str]] | None = None) -> list[Persona]:
+                     cubren: dict[str, list[str]] | None = None,
+                     compartido: set[str] | None = None) -> list[Persona]:
     """
     Devuelve una Persona por cada nombre, con su cuota, lo pagado y su balance.
 
@@ -87,6 +104,8 @@ def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
     - `topes`: {nombre: monto máximo}.
     - `cubren`: {nombre con tope: [quienes cubren lo que le falta]}; si no
       está, lo cubren todos los demás que tienen gastos.
+    - `compartido`: nombres con tope cuyo faltante se reparte según los gastos
+      que compartieron con esa persona, en vez de en partes iguales.
     - `orden`: orden del grupo (el de la pantalla). Define los desempates del
       redondeo; los nombres que no estén se agregan en el orden en que aparecen
       en los gastos.
@@ -96,6 +115,7 @@ def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
     cupos = cupos or {}
     topes = topes or {}
     cubren = cubren or {}
+    compartido = set(compartido or ())
 
     personas: dict[str, Persona] = {}
 
@@ -116,11 +136,13 @@ def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
         divisiones.append((gasto, nombres, sum(persona(n).cupos for n in nombres)))
     comun = lcm(*(suma for _, _, suma in divisiones)) if divisiones else 1
 
-    for gasto, nombres, suma_cupos in divisiones:
+    for indice, (gasto, nombres, suma_cupos) in enumerate(divisiones):
         factor = comun // suma_cupos
         montos = repartir_entero(gasto["expense_amount"], [persona(n).cupos for n in nombres])
         for nombre, monto in zip(nombres, montos):
-            persona(nombre).peso += gasto["expense_amount"] * persona(nombre).cupos * factor
+            parte_exacta = gasto["expense_amount"] * persona(nombre).cupos * factor
+            persona(nombre).peso += parte_exacta
+            persona(nombre).pesos_gasto.append((indice, parte_exacta))
             persona(nombre).detalle.append((gasto.get("expense_name", ""), monto))
 
     # Lo pagado se registra después, para que los pagadores que no participan
@@ -137,16 +159,23 @@ def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
     # 3. Topes.
     for p in lista:
         p.tope = topes.get(p.nombre)
-    _aplicar_topes(lista, cubren)
+    _aplicar_topes(lista, cubren, compartido, [nombres for _, nombres, _ in divisiones])
     return lista
 
 
-def _aplicar_topes(personas: list[Persona], cubren: dict[str, list[str]]) -> None:
+def _aplicar_topes(personas: list[Persona], cubren: dict[str, list[str]],
+                   compartido: set[str], participantes_por_gasto: list[list[str]]) -> None:
     """
-    Quien tiene tope menor a su parte queda fijo en su tope. Lo que le falta se
-    reparte en partes iguales por persona (contando cupos) entre quienes lo
-    cubren: los elegidos en `cubren[nombre]` o, si no hay elección, todos los
+    Quien tiene tope menor a su parte queda fijo en su tope. Lo que le falta lo
+    cubren los elegidos en `cubren[nombre]` o, si no hay elección, todos los
     demás que tienen gastos. Quien ya quedó fijo en su tope no cubre a nadie.
+
+      - En partes iguales: por persona (contando cupos).
+      - Si `nombre` está en `compartido`: lo que falta se divide entre los
+        gastos de esa persona según lo que le tocaba en cada uno, y lo de cada
+        gasto lo cubren, por partes iguales (contando cupos), quienes lo
+        compartieron con ella. Lo de un gasto que nadie compartió con ella (o
+        cuyos participantes no cubren) va a todos los que cubren, por igual.
 
     Si al cubrir alguien supera su propio tope, queda fijo en su tope y lo que
     le sobra lo cubren sus propios cubridores. Se repite hasta que nadie supere
@@ -178,20 +207,60 @@ def _aplicar_topes(personas: list[Persona], cubren: dict[str, list[str]]) -> Non
                 if q is not p and q.nombre not in fijados
                 and (q.nombre in elegidos if elegidos is not None else q.cuota_base > 0)
             ]
+
+            if p.nombre in compartido and p.pesos_gasto:
+                sin_cubrir = 0
+                partes = repartir_entero(falta, [peso for _, peso in p.pesos_gasto])
+                for (indice, _), parte in zip(p.pesos_gasto, partes):
+                    if not parte:
+                        continue
+                    en_el_gasto = set(participantes_por_gasto[indice])
+                    quienes = [q for q in disponibles if q.nombre in en_el_gasto]
+                    if not quienes:
+                        sin_cubrir += parte
+                        continue
+                    for q, monto in zip(quienes, repartir_entero(parte, [q.cupos for q in quienes])):
+                        q.cuota += monto
+                falta = sin_cubrir
+                if not falta:
+                    continue
+
             if not disponibles:
                 raise RepartoInvalido(f"No queda nadie para cubrir lo que no paga {p.nombre}.")
             for q, monto in zip(disponibles, repartir_entero(falta, [q.cupos for q in disponibles])):
                 q.cuota += monto
 
 
-def calcular_transferencias(personas: list[Persona]) -> list[dict]:
+def calcular_transferencias(personas: list[Persona], pagos: list[dict] = ()) -> list[dict]:
     """
-    Quién le paga a quién para dejar todos los balances en cero.
-    Devuelve [{"deudor", "acreedor", "monto"}].
+    Quién le paga a quién para dejar todos los balances en cero, descontando
+    los pagos ya hechos (regla 6).
+
+    `pagos`: [{"deudor", "acreedor", "monto"}] en el orden en que se hicieron.
+    Devuelve las transferencias pendientes: [{"deudor", "acreedor", "monto"}].
     """
-    posicion = {p.nombre: i for i, p in enumerate(personas)}
-    deudores = [[p.nombre, -p.balance] for p in personas if p.balance < 0]
-    acreedores = [[p.nombre, p.balance] for p in personas if p.balance > 0]
+    orden = [p.nombre for p in personas]
+    saldos = {p.nombre: p.balance for p in personas}
+    pendientes = _transferencias_minimas(saldos, orden)
+    for pago in pagos:
+        saldos[pago["deudor"]] += pago["monto"]
+        saldos[pago["acreedor"]] -= pago["monto"]
+        calza = next((t for t in pendientes
+                      if t["deudor"] == pago["deudor"] and t["acreedor"] == pago["acreedor"]), None)
+        if calza and calza["monto"] >= pago["monto"]:
+            calza["monto"] -= pago["monto"]
+            if not calza["monto"]:
+                pendientes.remove(calza)
+        else:
+            pendientes = _transferencias_minimas(saldos, orden)
+    return pendientes
+
+
+def _transferencias_minimas(saldos: dict[str, int], orden: list[str]) -> list[dict]:
+    """Reglas de la 5: pocas transferencias para dejar los saldos en cero (desempate: orden del grupo)."""
+    posicion = {nombre: i for i, nombre in enumerate(orden)}
+    deudores = [[nombre, -saldo] for nombre, saldo in saldos.items() if saldo < 0]
+    acreedores = [[nombre, saldo] for nombre, saldo in saldos.items() if saldo > 0]
     transferencias = []
 
     def ordenar(lista):
@@ -223,6 +292,39 @@ def calcular_transferencias(personas: list[Persona]) -> list[dict]:
         acreedores = [a for a in acreedores if a[1] > 0]
 
     return transferencias
+
+
+def filas_por_deudor(personas: list[Persona], pagos: list[dict], pendientes: list[dict]) -> list[tuple[str, list[dict]]]:
+    """
+    Lo ya pagado y lo pendiente, agrupado por quien transfiere: [(deudor, filas)].
+    Cada fila: {"deudor", "acreedor", "monto", "hecha", "pago"} ("pago" es la
+    posición en `pagos`; None si está pendiente).
+
+    El orden no cambia al marcar una transferencia: grupos y filas siguen el
+    orden de las transferencias sin pagos (las de siempre) y, para lo que no
+    está ahí, el orden del grupo. Con la misma persona, lo hecho va antes que
+    lo pendiente. Lo replica `filasPorDeudor` en static/js/calculos.js.
+    """
+    orden = [p.nombre for p in personas]
+    posicion = {nombre: i for i, nombre in enumerate(orden)}
+    base = _transferencias_minimas({p.nombre: p.balance for p in personas}, orden)
+    lugar_par = {(t["deudor"], t["acreedor"]): i for i, t in enumerate(base)}
+    lugar_deudor: dict[str, int] = {}
+    for t in base:
+        lugar_deudor.setdefault(t["deudor"], len(lugar_deudor))
+
+    filas = [{"deudor": p["deudor"], "acreedor": p["acreedor"], "monto": p["monto"], "hecha": True, "pago": i}
+             for i, p in enumerate(pagos)]
+    filas += [{**t, "hecha": False, "pago": None} for t in pendientes]
+
+    def lugar_fila(fila):
+        par = lugar_par.get((fila["deudor"], fila["acreedor"]), len(base) + posicion[fila["acreedor"]])
+        return par, 0 if fila["hecha"] else 1
+
+    grupos: dict[str, list[dict]] = {}
+    for fila in sorted(filas, key=lugar_fila):  # estable: los pagos quedan en el orden en que se hicieron
+        grupos.setdefault(fila["deudor"], []).append(fila)
+    return sorted(grupos.items(), key=lambda grupo: lugar_deudor.get(grupo[0], len(base) + posicion[grupo[0]]))
 
 
 def agrupar_por_acreedor(transferencias: list[dict]) -> dict:

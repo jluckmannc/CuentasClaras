@@ -1,22 +1,25 @@
 // pasoResultado.js
 // Paso 4: quién le paga a quién, agrupado por quien tiene que pagar.
-// Cada transferencia se puede marcar como hecha (queda guardado en este
-// dispositivo) y el resumen se comparte como PDF, imagen o texto.
-import { participantsList, gastosList, topesReparto, cubrenReparto, wizardDemoActive, copiaDatos } from './stateManager.js';
-import { totalDe, cuposDe, propinaDe } from './calculos.js';
+// Cada transferencia se puede marcar como hecha: queda registrada como un pago
+// (pagosHechos) y se descuenta de lo pendiente. Si después cambia un gasto,
+// solo queda la diferencia. El resumen se comparte como PDF, imagen o texto.
+import { participantsList, gastosList, topesReparto, cubrenReparto, formaCubrir, pagosHechos, wizardDemoActive } from './stateManager.js';
+import { totalDe, cuposDe, propinaDe, transferenciasPendientes, filasPorDeudor } from './calculos.js';
 import { formatearPesos } from './format.js';
 import { h, icono, mostrarAviso, confirmar, barraFlotante } from './ui.js';
 import { pedirResultado, pedirPdf } from './apiService.js';
-import { guardarResultado, marcarHecha, borrarGuardado, claveTransferencia } from './guardado.js';
+import { borrarGuardado } from './guardado.js';
 import { crearImagen } from './imagenResultado.js';
-import { detenerAutoguardado } from './autoguardado.js';
+import { detenerAutoguardado, guardarAhora } from './autoguardado.js';
 import { transicionar, entrarEnCascada, latir, girarFlecha } from './animaciones.js';
 
 let el = {};
 const estado = {
   resultado: null,
-  hechas: new Set(),
-  pdf: null,      // Promise<File>: se pide apenas llega el resultado
+  pendientes: [], // transferencias que faltan (ya descontados los pagos hechos)
+  filas: [],      // [[deudor, filas]]: lo hecho y lo pendiente (ver filasPorDeudor)
+  planas: [],     // las mismas filas en el orden de la pantalla
+  pdf: null,      // Promise<File>: se pide apenas llega el resultado y al marcar
   imagen: null,   // Promise<File>: se rehace al marcar transferencias
   consulta: 0,
   completo: false, // para celebrar solo cuando se pasa a "Todo pagado"
@@ -27,7 +30,9 @@ const estado = {
 // - expenses: el monto va con la propina ya sumada; `tip` dice cuánto es propina (solo para el PDF);
 // - people: cuántas personas cubre cada uno (en el orden del grupo);
 // - caps: "paga como máximo" del paso 3;
-// - covered_by: quiénes cubren lo que no paga cada persona con máximo (solo si se eligió).
+// - covered_by: quiénes cubren lo que no paga cada persona con máximo (solo si se eligió);
+// - cover_split: "shared" si lo de cada gasto lo cubren quienes lo compartieron (si no, partes iguales);
+// - payments: transferencias ya hechas, en el orden en que se marcaron.
 export function construirPayload() {
   const caps = Object.fromEntries(
     Object.entries(topesReparto).filter(([, monto]) => monto !== null && monto !== undefined)
@@ -39,8 +44,30 @@ export function construirPayload() {
     expenses: gastosList.map((gasto) => ({ ...gasto, expense_amount: totalDe(gasto), tip: propinaDe(gasto) })),
     people: participantsList.map((p) => ({ name: p.nombre, headcount: cuposDe(p) })),
     caps,
-    covered_by: coveredBy
+    covered_by: coveredBy,
+    cover_split: Object.fromEntries(
+      Object.keys(formaCubrir).filter((nombre) => nombre in caps).map((nombre) => [nombre, 'shared'])
+    ),
+    payments: pagosHechos.map((p) => ({ from: p.deudor, to: p.acreedor, amount: p.monto }))
   };
+}
+
+// Por si acaso: solo transferencias entre personas del grupo (al quitar a alguien
+// en el paso 1 ya se borran las suyas).
+function depurarPagos() {
+  const nombres = new Set(participantsList.map((p) => p.nombre));
+  for (let i = pagosHechos.length - 1; i >= 0; i -= 1) {
+    if (!nombres.has(pagosHechos[i].deudor) || !nombres.has(pagosHechos[i].acreedor)) pagosHechos.splice(i, 1);
+  }
+}
+
+// Lo pendiente y las filas de la pantalla, con los pagos hechos hasta ahora.
+// Se calcula aquí (igual que el backend) para que marcar sea instantáneo.
+function recalcular() {
+  const personas = estado.resultado.personas.map((p) => ({ nombre: p.nombre, balance: p.balance }));
+  estado.pendientes = transferenciasPendientes(personas, pagosHechos);
+  estado.filas = filasPorDeudor(personas, pagosHechos, estado.pendientes);
+  estado.planas = estado.filas.flatMap(([, filas]) => filas);
 }
 
 // --- Compartir --------------------------------------------------------------------
@@ -109,23 +136,36 @@ async function conBotonOcupado(boton, tarea) {
 }
 
 function obtenerPdf() {
-  if (!estado.pdf) estado.pdf = pedirPdf(construirPayload());
-  return estado.pdf.catch((error) => {
-    estado.pdf = null;
-    throw error;
-  });
+  if (!estado.pdf) {
+    const pedido = pedirPdf(construirPayload());
+    estado.pdf = pedido;
+    pedido.catch(() => {
+      if (estado.pdf === pedido) estado.pdf = null; // se vuelve a pedir al tocar el botón
+    });
+  }
+  return estado.pdf;
 }
 
 function prepararImagen() {
   if (!estado.resultado) return;
   estado.imagen = crearImagen({
-    transferencias: estado.resultado.transferencias,
-    hechas: new Set(estado.hechas),
-    claveDe: claveTransferencia,
+    filas: estado.filas,
     notas: estado.resultado.notas,
     total: estado.resultado.total
   });
   estado.imagen.catch(() => {});
+}
+
+// Al marcar, el PDF y la imagen cambian. La imagen se rehace al tiro (es local);
+// el PDF se vuelve a pedir poco después, para no pedir uno por cada toque.
+let temporizadorPdf = null;
+function rehacerArchivos() {
+  prepararImagen();
+  estado.pdf = null;
+  window.clearTimeout(temporizadorPdf);
+  temporizadorPdf = window.setTimeout(() => {
+    if (estado.resultado) obtenerPdf();
+  }, 700);
 }
 
 function compartirPdf({ forzarDescarga = false } = {}) {
@@ -152,17 +192,19 @@ function compartirImagen() {
 
 // Texto con formato de WhatsApp (*negrita*, _cursiva_).
 function textoParaCompartir() {
-  const { transferencias, notas, total } = estado.resultado;
+  const { notas, total } = estado.resultado;
   const lineas = ['*Resumen de pagos* (Cuentas Claras)', ''];
-  if (!transferencias.length) {
+  if (!estado.planas.length) {
     lineas.push('Nadie le debe a nadie: cada uno pagó justo lo suyo.');
   }
-  agruparPorDeudor(transferencias).forEach(([deudor, pagos]) => {
-    pagos.forEach((t) => {
-      const marca = estado.hechas.has(claveTransferencia(t)) ? '✅ ' : '';
-      lineas.push(`${marca}*${deudor}* le transfiere ${formatearPesos(t.monto)} a ${t.acreedor}`);
-    });
+  estado.planas.forEach((f) => {
+    lineas.push(f.hecha
+      ? `✅ *${f.deudor}* ya le transfirió ${formatearPesos(f.monto)} a ${f.acreedor}`
+      : `*${f.deudor}* le transfiere ${formatearPesos(f.monto)} a ${f.acreedor}`);
   });
+  if (pagosHechos.length) {
+    lineas.push('', estado.pendientes.length ? `Faltan ${formatearPesos(sumaPendiente())}` : 'Todo pagado');
+  }
   lineas.push('', `Total: ${formatearPesos(total)}`);
   notas.forEach((nota) => lineas.push(`_${nota}_`));
   return lineas.join('\n');
@@ -204,60 +246,59 @@ function confirmarCopiado() {
 let programarRevisionBarra = () => {};
 
 // --- Render -------------------------------------------------------------------------
-function agruparPorDeudor(transferencias) {
-  const grupos = new Map();
-  transferencias.forEach((t) => {
-    if (!grupos.has(t.deudor)) grupos.set(t.deudor, []);
-    grupos.get(t.deudor).push(t);
-  });
-  return [...grupos.entries()];
-}
-
 function mostrar(elemento, visible) {
   elemento.classList.toggle('hidden', !visible);
 }
 
-function botonTransferencia(t) {
-  const hecha = estado.hechas.has(claveTransferencia(t));
+const sumaPendiente = () => estado.pendientes.reduce((suma, t) => suma + t.monto, 0);
+const etiquetaFila = (f) =>
+  f.hecha
+    ? `${f.deudor} ya le transfirió ${formatearPesos(f.monto)} a ${f.acreedor}. Toca para desmarcar`
+    : `${f.deudor} le transfiere ${formatearPesos(f.monto)} a ${f.acreedor}. Marcar como hecha`;
+
+// Cada fila es un botón: pendiente (círculo vacío) o hecha (check y tachada).
+// `data-fila` es su posición en estado.planas.
+function botonTransferencia(f, indice) {
   return h(
     'button',
     {
       type: 'button',
       class: 'cc-transferencia',
-      'aria-pressed': String(hecha),
-      'aria-label': `${t.deudor} le transfiere ${formatearPesos(t.monto)} a ${t.acreedor}. Marcar como hecha`,
-      dataset: { clave: claveTransferencia(t) },
-      onClick: () => alternar(t)
+      'aria-pressed': String(f.hecha),
+      'aria-label': etiquetaFila(f),
+      dataset: { fila: String(indice) },
+      onClick: () => alternar(indice)
     },
     h('span', { class: 'cc-transferencia-marca' }, icono('check', 'h-3.5 w-3.5')),
     h('span', { class: 'min-w-0 flex-1 text-sm text-neutral-mid' },
-      h('span', { class: 'cc-tachado' }, 'le transfiere a ', h('span', { class: 'font-medium text-primary-dark' }, t.acreedor))),
+      h('span', { class: 'cc-tachado' }, 'le transfiere a ', h('span', { class: 'font-medium text-primary-dark' }, f.acreedor))),
     h('span', { class: 'shrink-0 text-base font-semibold tabular-nums text-primary-dark' },
-      h('span', { class: 'cc-tachado' }, formatearPesos(t.monto)))
+      h('span', { class: 'cc-tachado' }, formatearPesos(f.monto)))
   );
 }
 
+const botonDeFila = (indice) => el.lista.querySelector(`.cc-transferencia[data-fila="${indice}"]`);
+
 function renderLista() {
-  const grupos = agruparPorDeudor(estado.resultado.transferencias);
+  let indice = 0;
   el.lista.replaceChildren(
-    ...grupos.map(([deudor, pagos]) =>
+    ...estado.filas.map(([deudor, filas]) =>
       h(
         'li',
         { class: 'px-5 py-3 sm:px-8', dataset: { deudor } },
         h('p', { class: 'cc-deudor' }, deudor),
-        h('ul', { class: 'mt-1' }, ...pagos.map((t) => h('li', {}, botonTransferencia(t))))
+        h('ul', { class: 'mt-1' }, ...filas.map((f) => h('li', {}, botonTransferencia(f, indice++))))
       )
     )
   );
   actualizarMarcas();
 }
 
-// Avance y nombres de quienes ya pagaron todo, sin rehacer la lista (así no se
-// pierde el foco). Al completar todo, la barra se llena y aparece "Todo pagado".
+// Avance y nombres de quienes ya pagaron todo. Al completar todo, la barra se
+// llena y aparece "Todo pagado".
 function actualizarMarcas({ celebrar = false } = {}) {
-  const { transferencias } = estado.resultado;
-  const pendientes = transferencias.filter((t) => !estado.hechas.has(claveTransferencia(t)));
-  const hechas = transferencias.length - pendientes.length;
+  const hechas = pagosHechos.length;
+  const total = hechas + estado.pendientes.length;
 
   el.lista.querySelectorAll('[data-deudor]').forEach((fila) => {
     const botones = [...fila.querySelectorAll('.cc-transferencia')];
@@ -265,21 +306,21 @@ function actualizarMarcas({ celebrar = false } = {}) {
     fila.querySelector('.cc-deudor').classList.toggle('cc-deudor-listo', todas);
   });
 
-  if (!transferencias.length) {
+  if (!total) {
     mostrar(el.progreso, false);
     return;
   }
   mostrar(el.progreso, true);
-  const completo = pendientes.length === 0;
+  const completo = estado.pendientes.length === 0;
   el.progreso.classList.toggle('cc-progreso-completo', completo);
-  el.progresoBarra.style.width = `${(hechas / transferencias.length) * 100}%`;
+  el.progresoBarra.style.width = `${(hechas / total) * 100}%`;
 
   if (completo) {
     el.progresoTexto.replaceChildren(h('span', { class: 'cc-insignia' }, icono('check', 'h-3 w-3')), 'Todo pagado');
     el.progresoCuenta.textContent = '';
   } else {
-    el.progresoTexto.textContent = `${hechas} de ${transferencias.length} hechas`;
-    el.progresoCuenta.textContent = `Faltan ${formatearPesos(pendientes.reduce((suma, t) => suma + t.monto, 0))}`;
+    el.progresoTexto.textContent = `${hechas} de ${total} hechas`;
+    el.progresoCuenta.textContent = `Faltan ${formatearPesos(sumaPendiente())}`;
   }
   el.subtitulo.textContent = completo
     ? 'Todas las transferencias están hechas. ¡Cuentas claras!'
@@ -289,18 +330,48 @@ function actualizarMarcas({ celebrar = false } = {}) {
   estado.completo = completo;
 }
 
-function alternar(t) {
-  const clave = claveTransferencia(t);
-  const hecha = !estado.hechas.has(clave);
-  if (hecha) estado.hechas.add(clave);
-  else estado.hechas.delete(clave);
-  marcarHecha(wizardDemoActive, clave, hecha);
+const mismaFila = (a, b) => a.deudor === b.deudor && a.acreedor === b.acreedor && a.monto === b.monto;
 
-  const boton = [...el.lista.querySelectorAll('.cc-transferencia')].find((b) => b.dataset.clave === clave);
-  boton?.setAttribute('aria-pressed', String(hecha));
-  if (hecha) latir(boton?.querySelector('.cc-transferencia-marca'));
+// Marcar una pendiente registra el pago; tocar una hecha lo borra. Al marcar,
+// las demás filas quedan iguales (regla 6): se actualiza en su lugar, sin
+// rehacer la lista, para que la marca se anime y no se pierda el foco. Si la
+// lista cambió (por ejemplo, al desmarcar un pago antiguo), se rehace.
+function alternar(indice) {
+  const fila = estado.planas[indice];
+  if (!fila) return;
+  if (fila.hecha) pagosHechos.splice(fila.pago, 1);
+  else pagosHechos.push({ deudor: fila.deudor, acreedor: fila.acreedor, monto: fila.monto });
+  guardarAhora();
+
+  const antes = estado.planas;
+  recalcular();
+  const igual = antes.length === estado.planas.length && antes.every((f, i) => mismaFila(f, estado.planas[i]));
+  if (igual) {
+    estado.planas.forEach((f, i) => {
+      const boton = botonDeFila(i);
+      boton?.setAttribute('aria-pressed', String(f.hecha));
+      boton?.setAttribute('aria-label', etiquetaFila(f));
+    });
+  } else if (estado.planas.length) {
+    renderLista();
+    // El foco sigue a la fila que se tocó (ahora en su nuevo estado), donde haya quedado.
+    const nueva = estado.planas.findIndex((f) => mismaFila(f, fila) && f.hecha !== fila.hecha);
+    botonDeFila(nueva >= 0 ? nueva : Math.min(indice, estado.planas.length - 1))?.focus({ preventScroll: true });
+  } else {
+    mostrarListaOVacio();
+  }
+  if (!fila.hecha && igual) latir(botonDeFila(indice)?.querySelector('.cc-transferencia-marca'));
   actualizarMarcas({ celebrar: true });
-  prepararImagen();
+  rehacerArchivos();
+}
+
+function mostrarListaOVacio() {
+  const hayFilas = estado.planas.length > 0;
+  mostrar(el.lista, hayFilas);
+  mostrar(el.vacio, !hayFilas);
+  if (hayFilas) renderLista();
+  else actualizarMarcas();
+  if (!hayFilas) el.subtitulo.textContent = 'Listo, este es el resumen.';
 }
 
 function render() {
@@ -365,16 +436,11 @@ function alternarDetalle() {
 }
 
 function dibujarResultado() {
-  const { transferencias, notas, total } = estado.resultado;
-  const hayTransferencias = transferencias.length > 0;
+  const { notas, total } = estado.resultado;
 
   mostrar(el.cargando, false);
   mostrar(el.error, false);
-  mostrar(el.lista, hayTransferencias);
-  mostrar(el.vacio, !hayTransferencias);
-  if (hayTransferencias) renderLista();
-  else actualizarMarcas();
-  if (!hayTransferencias) el.subtitulo.textContent = 'Listo, este es el resumen.';
+  mostrarListaOVacio();
 
   el.notas.replaceChildren(...notas.map((nota) => h('p', {}, nota)));
   mostrar(el.notas, notas.length > 0);
@@ -473,6 +539,7 @@ export async function mostrarPasoResultado() {
   estado.imagen = null;
   reiniciarVista();
 
+  depurarPagos();
   const payload = construirPayload();
   let resultado;
   try {
@@ -484,16 +551,10 @@ export async function mostrarPasoResultado() {
   if (consulta !== estado.consulta) return; // se volvió a entrar al paso mientras tanto
 
   estado.resultado = resultado;
-  estado.hechas = guardarResultado({
-    demo: wizardDemoActive,
-    datos: copiaDatos(),
-    transferencias: resultado.transferencias,
-    total: resultado.total
-  });
+  recalcular();
   // El PDF se pide de inmediato: así, al tocar "Compartir", el menú del celular
   // se abre al instante (algunos navegadores lo bloquean si hay que esperar).
-  estado.pdf = pedirPdf(payload);
-  estado.pdf.catch(() => {});
+  obtenerPdf();
   render();
   prepararImagen();
 }

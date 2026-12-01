@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 578 524" role="img" aria-label="Cuentas Claras">
+  <!-- Logo de Cuentas Claras: el grupo con la moneda. Versión vectorial de img/logo.png. -->
+  <defs>
+    <linearGradient id="cc-turquesa" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#05e0d2"/>
+      <stop offset="1" stop-color="#16b2ea"/>
+    </linearGradient>
+    <linearGradient id="cc-celeste" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#27c5f0"/>
+      <stop offset="1" stop-color="#1ab4ec"/>
+    </linearGradient>
+    <!-- Separa la persona del frente de las de atrás con un espacio transparente -->
+    <mask id="cc-recorte" maskUnits="userSpaceOnUse" x="0" y="0" width="578" height="524">
+      <rect width="578" height="524" fill="#fff"/>
+      <g fill="#000" stroke="#000" stroke-width="34" stroke-linejoin="round">
+        <circle cx="289" cy="287" r="66"/>
+        <path d="M157 435c0-41 32-73 73-73h118c41 0 73 32 73 73v64c0 9-7 16-16 16H173c-9 0-16-7-16-16z"/>
+      </g>
+    </mask>
+  </defs>
+
+  <!-- Personas de atrás -->
+  <g fill="url(#cc-celeste)" mask="url(#cc-recorte)">
+    <circle cx="111" cy="240" r="62"/>
+    <path d="M4 404c0-50 47-87 107-87s107 37 107 87v28c0 7-6 13-13 13H17c-7 0-13-6-13-13z"/>
+    <circle cx="467" cy="240" r="62"/>
+    <path d="M360 404c0-50 47-87 107-87s107 37 107 87v28c0 7-6 13-13 13H373c-7 0-13-6-13-13z"/>
+  </g>
+
+  <!-- Persona del frente -->
+  <g fill="url(#cc-turquesa)">
+    <circle cx="289" cy="287" r="66"/>
+    <path d="M157 435c0-41 32-73 73-73h118c41 0 73 32 73 73v64c0 9-7 16-16 16H173c-9 0-16-7-16-16z"/>
+  </g>
+
+  <!-- Moneda -->
+  <circle cx="289" cy="97" r="95" fill="url(#cc-turquesa)"/>
+  <g fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round">
+    <path d="M289 38v118"/>
+    <path d="M318 66c-6-9-17-14-30-14-17 0-30 10-30 24 0 15 13 21 31 25 19 4 33 11 33 27 0 15-14 25-33 25-14 0-26-6-32-16"/>
+  </g>
+</svg>

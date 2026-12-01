@@ -28,6 +28,8 @@ AZUL = (0, 119, 255)            # primary
 AZUL_CLARO = (241, 246, 251)    # primary.light
 GRIS = (108, 117, 125)          # neutral.mid
 GRIS_LINEA = (224, 224, 224)    # neutral.light
+GRIS_MARCA = (196, 200, 203)    # neutral.mid al 40 %: círculo de lo pendiente
+EXITO = (72, 202, 228)          # accent.success: "Todo pagado"
 NARANJO = (255, 123, 107)       # secondary
 
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
@@ -50,8 +52,8 @@ class _Documento(FPDF):
         self.set_creator("Cuentas Claras")
 
     # --- Utilidades ---------------------------------------------------------
-    def fuente(self, familia="Poppins", tamano=10, color=AZUL_OSCURO):
-        self.set_font(familia, "", tamano)
+    def fuente(self, familia="Poppins", tamano=10, color=AZUL_OSCURO, tachado=False):
+        self.set_font(familia, "S" if tachado else "", tamano)
         self.set_text_color(*color)
 
     def alto_texto(self, ancho, alto_linea, texto) -> float:
@@ -120,41 +122,119 @@ def _encabezado(pdf: _Documento, resultado: dict, fecha):
     pdf.cell(ANCHO, 6, detalle, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
 
-def _por_deudor(transferencias: list[dict]) -> list[tuple[str, list[dict]]]:
-    grupos: dict[str, list[dict]] = {}
-    for t in transferencias:
-        grupos.setdefault(t["deudor"], []).append(t)
-    return list(grupos.items())
+def _check(pdf: _Documento, x: float, y: float, lado: float = 4.2):
+    """Ticket blanco dentro de un círculo de `lado` mm (x, y: esquina superior izquierda)."""
+    k = lado / 4.2
+    pdf.set_draw_color(255, 255, 255)
+    pdf.set_line_width(0.5 * k)
+    pdf.polyline([(x + 1.1 * k, y + 2.2 * k), (x + 1.8 * k, y + 2.9 * k), (x + 3.1 * k, y + 1.4 * k)])
+
+
+def _marca(pdf: _Documento, x: float, y: float, hecha: bool):
+    """Como en la pantalla: check sobre círculo lleno (hecha) o círculo vacío (pendiente)."""
+    if hecha:
+        pdf.set_fill_color(*AZUL_OSCURO)
+        pdf.ellipse(x, y, 4.2, 4.2, style="F")
+        _check(pdf, x, y)
+    else:
+        pdf.set_draw_color(*GRIS_MARCA)
+        pdf.set_line_width(0.45)
+        pdf.ellipse(x + 0.25, y + 0.25, 3.7, 3.7, style="D")
+
+
+def _avance(pdf: _Documento, grupos: list) -> bool:
+    """
+    Si alguien ya transfirió, el avance como en la pantalla: "1 de 3 hechas" y
+    "Faltan $3.200" con una barra debajo; al completar, "Todo pagado" con la barra
+    llena. Devuelve si se mostró (entonces cada transferencia lleva su marca).
+    """
+    filas = [fila for _, grupo in grupos for fila in grupo]
+    hechas = sum(1 for fila in filas if fila["hecha"])
+    if not hechas:
+        return False
+    completo = hechas == len(filas)
+    pdf.asegurar_espacio(20)
+    y = pdf.get_y()
+    x0, ancho = MARGEN + pdf.c_margin, ANCHO - 2 * pdf.c_margin  # alineado con el texto, como la imagen
+    if completo:
+        pdf.set_fill_color(*EXITO)
+        pdf.ellipse(x0, y + 0.95, 3.8, 3.8, style="F")
+        _check(pdf, x0, y + 0.95, 3.8)
+        pdf.set_xy(x0 + 5.3 - pdf.c_margin, y)
+        pdf.fuente("PoppinsMedio", 9.5)
+        pdf.cell(ANCHO / 2, 6, "Todo pagado")
+    else:
+        falta = sum(fila["monto"] for fila in filas if not fila["hecha"])
+        pdf.set_xy(MARGEN, y)
+        pdf.fuente("PoppinsMedio", 9.5)
+        pdf.cell(ANCHO / 2, 6, f"{hechas} de {len(filas)} hechas")
+        pdf.fuente("Poppins", 9.5, GRIS)
+        pdf.cell(ANCHO / 2, 6, f"Faltan {formatear_pesos(falta)}", align="R")
+    y += 8
+    alto = 1.6
+    pdf.set_fill_color(*GRIS_LINEA)
+    pdf.rect(x0, y, ancho, alto, style="F", round_corners=True, corner_radius=alto / 2)
+    pdf.set_fill_color(*(EXITO if completo else AZUL_OSCURO))
+    pdf.rect(x0, y, max(alto, ancho * hechas / len(filas)), alto, style="F",
+             round_corners=True, corner_radius=alto / 2)
+    pdf.set_xy(MARGEN, y + alto + 5)
+    return True
+
+
+def _texto_transferencia(pdf: _Documento, x: float, y: float, ancho: float, acreedor: str, hecha: bool) -> float:
+    """
+    "le transfiere a" en gris y el nombre destacado, como en la pantalla; tachado
+    si ya está hecha. Si el nombre es largo, sigue en la línea de abajo. Devuelve el alto.
+    """
+    izquierdo, derecho = pdf.l_margin, pdf.r_margin
+    pdf.set_left_margin(x)
+    pdf.set_right_margin(pdf.w - x - ancho)
+    pdf.set_xy(x, y)
+    pdf.fuente("Poppins", 10, GRIS, tachado=hecha)
+    pdf.write(6, "le transfiere a ")
+    pdf.fuente("PoppinsMedio", 10, GRIS if hecha else AZUL_OSCURO, tachado=hecha)
+    pdf.write(6, acreedor)
+    alto = pdf.get_y() - y + 6
+    pdf.set_left_margin(izquierdo)
+    pdf.set_right_margin(derecho)
+    return alto
 
 
 def _transferencias(pdf: _Documento, resultado: dict):
     pdf.etiqueta_seccion("Quién le paga a quién")
 
-    grupos = _por_deudor(resultado["transferencias"])
+    # Lo ya hecho y lo pendiente, agrupado por quien transfiere.
+    grupos = resultado["filas"]
     if not grupos:
         pdf.fuente("Poppins", 10.5)
         pdf.multi_cell(ANCHO, 6, "Nadie le debe a nadie: cada uno pagó justo lo suyo.",
                        new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         return
 
+    con_estado = _avance(pdf, grupos)
     ancho_monto = 34
     ancho_texto = ANCHO - ancho_monto - 8
+    sangria = 6.5 if con_estado else 0  # espacio para la marca de cada transferencia
+    x0 = MARGEN + pdf.c_margin  # donde empieza el nombre (las celdas dejan c_margin)
     pdf.linea()
-    for deudor, pagos in grupos:
+    for deudor, filas in grupos:
         alto_nombre = pdf.alto_texto(ancho_texto, 6, deudor)
-        pdf.asegurar_espacio(alto_nombre + 7 * len(pagos) + 6)
+        pdf.asegurar_espacio(alto_nombre + 7 * len(filas) + 6)
         pdf.ln(3)
-        pdf.fuente("PoppinsSemi", 11.5)
+        todas_hechas = all(fila["hecha"] for fila in filas)
+        pdf.fuente("PoppinsSemi", 11.5, GRIS if todas_hechas else AZUL_OSCURO)
         pdf.multi_cell(ancho_texto, 6, deudor, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-        for pago in pagos:
-            pdf.fuente("Poppins", 10, GRIS)
-            texto = f"le transfiere a {pago['acreedor']}"
-            alto = max(pdf.alto_texto(ancho_texto, 6, texto), 6)
+        for fila in filas:
+            hecha = fila["hecha"]
             y = pdf.get_y()
-            pdf.multi_cell(ancho_texto, 6, texto, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+            if con_estado:
+                # Centrada en el texto (10 pt en una línea de 6 mm), como en la pantalla.
+                _marca(pdf, x0, y + 0.6, hecha)
+            alto = _texto_transferencia(pdf, x0 + sangria, y, ancho_texto - sangria - pdf.c_margin,
+                                        fila["acreedor"], hecha)
             pdf.set_xy(MARGEN + ANCHO - ancho_monto, y)
-            pdf.fuente("PoppinsSemi", 12)
-            pdf.cell(ancho_monto, 6, formatear_pesos(pago["monto"]), align="R")
+            pdf.fuente("PoppinsSemi", 12, GRIS if hecha else AZUL_OSCURO, tachado=hecha)
+            pdf.cell(ancho_monto, 6, formatear_pesos(fila["monto"]), align="R")
             pdf.set_xy(MARGEN, y + alto + 0.5)
         pdf.ln(2.5)
         pdf.linea()
