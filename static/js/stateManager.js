@@ -5,11 +5,21 @@
 //   su pareja y dos hijos tiene cupos: 4.
 // gastosList: [{ expense_name, expense_amount, tip_enabled, tip_percentage, payer, participants }]
 // topesReparto: { [nombre]: montoMaximo }  (paso 3, "paga como máximo")
+// cubrenReparto: { [nombre con máximo]: [quienes cubren lo que le falta] }. Solo
+//   se guarda si se eligió a algunos; si no está, lo cubren todos los demás.
+// formaCubrir: { [nombre con máximo]: 'compartido' } si lo que falta se reparte
+//   según los gastos que compartieron con esa persona; si no está, en partes iguales.
+// pagosHechos: [{ deudor, acreedor, monto }] transferencias ya hechas (paso 4), en
+//   el orden en que se marcaron. Se descuentan de lo pendiente: si después cambia
+//   un gasto, solo queda la diferencia (regla 6 de calculators.py).
 import { leerGuardado } from './guardado.js';
 
 export const participantsList = [];
 export const gastosList = [];
 export const topesReparto = {};
+export const cubrenReparto = {};
+export const formaCubrir = {};
+export const pagosHechos = [];
 
 const DEEP_WIZARD_STEPS = ['#paso2', '#paso3', '#paso4'];
 
@@ -248,20 +258,39 @@ export function copiaDatos() {
   return {
     participantes: participantsList.map((p) => ({ ...p })),
     gastos: gastosList.map((g) => ({ ...g, participants: [...g.participants] })),
-    topes: { ...topesReparto }
+    topes: { ...topesReparto },
+    cubren: Object.fromEntries(Object.entries(cubrenReparto).map(([nombre, quienes]) => [nombre, [...quienes]])),
+    forma: { ...formaCubrir },
+    pagos: pagosHechos.map((p) => ({ ...p }))
   };
 }
 
+const esPago = (p) =>
+  typeof p?.deudor === 'string' && typeof p?.acreedor === 'string' && p.deudor !== p.acreedor &&
+  Number.isInteger(p?.monto) && p.monto > 0;
+
 // Reemplaza el estado por datos guardados (ver guardado.js).
-export function cargarDatos({ participantes = [], gastos = [], topes = {} }) {
+export function cargarDatos({ participantes = [], gastos = [], topes = {}, cubren = {}, forma = {}, pagos = [] }) {
   participantsList.splice(0, participantsList.length, ...participantes.map((p) => ({ cupos: 1, ...p })));
   gastosList.splice(0, gastosList.length, ...gastos.map((g) => ({ ...g, participants: [...g.participants] })));
   Object.keys(topesReparto).forEach((nombre) => delete topesReparto[nombre]);
   Object.assign(topesReparto, topes);
+  Object.keys(cubrenReparto).forEach((nombre) => delete cubrenReparto[nombre]);
+  Object.entries(cubren || {}).forEach(([nombre, quienes]) => {
+    if (Array.isArray(quienes) && quienes.length) cubrenReparto[nombre] = [...quienes];
+  });
+  Object.keys(formaCubrir).forEach((nombre) => delete formaCubrir[nombre]);
+  Object.entries(forma || {}).forEach(([nombre, valor]) => {
+    if (valor === 'compartido') formaCubrir[nombre] = valor;
+  });
+  const nombres = new Set(participantsList.map((p) => p.nombre));
+  pagosHechos.splice(0, pagosHechos.length, ...(Array.isArray(pagos) ? pagos : [])
+    .filter((p) => esPago(p) && nombres.has(p.deudor) && nombres.has(p.acreedor))
+    .map(({ deudor, acreedor, monto }) => ({ deudor, acreedor, monto })));
 }
 
 // Si se recarga en medio de una sesión real (en cualquier paso), se recupera lo
-// guardado en este dispositivo: personas, gastos, máximos y marcas de transferencias.
+// guardado en este dispositivo: personas, gastos, máximos y transferencias hechas.
 if (isReloadOfRealSession) {
   const guardado = leerGuardado(false);
   if (guardado) cargarDatos(guardado.datos);

@@ -6,24 +6,30 @@ from pathlib import Path
 from django.test import Client, SimpleTestCase
 
 from .calculators import (
+    Persona,
     RepartoInvalido,
     calcular_reparto,
     calcular_transferencias,
+    filas_por_deudor,
     repartir_entero,
 )
 from .validators import PayloadInvalido, validar_payload
 
 CASOS = json.loads((Path(__file__).parent / "casos_reparto.json").read_text(encoding="utf-8"))["casos"]
+CASOS_PAGOS = json.loads((Path(__file__).parent / "casos_pagos.json").read_text(encoding="utf-8"))["casos"]
 
 
 def entrada_de(caso):
     """Convierte un caso del JSON al formato que recibe calcular_reparto."""
-    return validar_payload({"expenses": caso["gastos"], "people": caso["personas"], "caps": caso["topes"]})
+    return validar_payload({"expenses": caso["gastos"], "people": caso["personas"], "caps": caso["topes"],
+                            "covered_by": caso.get("cubren"), "cover_split": caso.get("forma")})
 
 
 def reparto(caso):
     entrada = entrada_de(caso)
-    return calcular_reparto(entrada["gastos"], cupos=entrada["cupos"], topes=entrada["topes"], orden=entrada["orden"])
+    return calcular_reparto(entrada["gastos"], cupos=entrada["cupos"], topes=entrada["topes"],
+                            orden=entrada["orden"], cubren=entrada["cubren"],
+                            compartido=entrada["compartido"])
 
 
 def gasto(nombre, monto, pagador, participantes):
@@ -174,6 +180,106 @@ class TransferenciasTests(SimpleTestCase):
         self.assertCuadra(personas, calcular_transferencias(personas))
 
 
+def personas_con_saldos(saldos):
+    """[(nombre, saldo)] -> Personas cuyo balance (pagó − su parte) es ese saldo."""
+    return [Persona(nombre=nombre, pagado=saldo) for nombre, saldo in saldos]
+
+
+def como_pagos(lista):
+    return [{"deudor": de, "acreedor": a, "monto": monto} for de, a, monto in lista]
+
+
+class PagosHechosTests(SimpleTestCase):
+    """Transferencias ya hechas (regla 6). Mismos casos que static/js/calculos.js."""
+
+    def assertCuadra(self, saldos, pagos, pendientes):
+        """Lo pagado más lo pendiente deja a todos en cero."""
+        saldo = dict(saldos)
+        for t in pagos + pendientes:
+            self.assertGreater(t["monto"], 0)
+            saldo[t["deudor"]] += t["monto"]
+            saldo[t["acreedor"]] -= t["monto"]
+        self.assertTrue(all(valor == 0 for valor in saldo.values()), saldo)
+
+    def test_casos_compartidos(self):
+        for caso in CASOS_PAGOS:
+            with self.subTest(caso=caso["nombre"]):
+                personas = personas_con_saldos(caso["saldos"])
+                pagos = como_pagos(caso["pagos"])
+                pendientes = calcular_transferencias(personas, pagos)
+                self.assertEqual(pendientes, como_pagos(caso["pendientes"]))
+                self.assertCuadra(caso["saldos"], pagos, pendientes)
+                filas = [[deudor, [[f["acreedor"], f["monto"], f["hecha"]] for f in grupo]]
+                         for deudor, grupo in filas_por_deudor(personas, pagos, pendientes)]
+                self.assertEqual(filas, caso["filas"])
+
+    def test_marcar_como_hecha_nunca_cambia_las_demas(self):
+        # Se marcan las pendientes una a una, en cualquier orden: cada vez
+        # desaparece justo esa y las demás quedan iguales. También después de
+        # pagos que obligan a recalcular (como cuando cambia un gasto).
+        azar = random.Random(11)
+        for _ in range(400):
+            n = azar.randint(2, 8)
+            escala = azar.choice([3, 10, 1000, 50000])
+            saldos = [azar.randint(-escala, escala) for _ in range(n - 1)]
+            saldos.append(-sum(saldos))
+            saldos = [(f"P{i}", s) for i, s in enumerate(saldos)]
+            personas = personas_con_saldos(saldos)
+            pagos = [{"deudor": f"P{azar.randrange(n)}", "acreedor": f"P{azar.randrange(n)}",
+                      "monto": azar.randint(1, escala)} for _ in range(azar.randint(0, 2))]
+            pagos = [p for p in pagos if p["deudor"] != p["acreedor"]]
+            pendientes = calcular_transferencias(personas, pagos)
+            self.assertCuadra(saldos, pagos, pendientes)
+            while pendientes:
+                elegida = azar.choice(pendientes)
+                pagos.append(dict(elegida))
+                despues = calcular_transferencias(personas, pagos)
+                esperadas = list(pendientes)
+                esperadas.remove(elegida)
+                self.assertEqual(despues, esperadas)
+                pendientes = despues
+            self.assertCuadra(saldos, pagos, [])
+
+    def test_las_filas_no_se_mueven_al_marcar(self):
+        azar = random.Random(5)
+        for _ in range(200):
+            n = azar.randint(2, 7)
+            saldos = [azar.randint(-40, 40) for _ in range(n - 1)]
+            saldos.append(-sum(saldos))
+            personas = personas_con_saldos([(f"P{i}", s) for i, s in enumerate(saldos)])
+            pagos = []
+            pendientes = calcular_transferencias(personas, pagos)
+
+            def filas():
+                return [(f["deudor"], f["acreedor"], f["monto"])
+                        for _, grupo in filas_por_deudor(personas, pagos, pendientes) for f in grupo]
+
+            while pendientes:
+                antes = filas()
+                pagos.append(dict(azar.choice(pendientes)))
+                pendientes = calcular_transferencias(personas, pagos)
+                self.assertEqual(filas(), antes)
+
+    def test_respuesta_con_pagos(self):
+        from .services import procesar_gastos
+        base = {
+            "expenses": [gasto("Cena", 30000, "Camila", ["Camila", "Esteban", "Rocío"])],
+            "payments": [{"from": "Esteban", "to": "Camila", "amount": 10000}],
+        }
+        datos = procesar_gastos(base)
+        self.assertEqual(datos["transferencias"], [{"deudor": "Rocío", "acreedor": "Camila", "monto": 10000}])
+        self.assertEqual(datos["pagos"], [{"deudor": "Esteban", "acreedor": "Camila", "monto": 10000}])
+        # La cena subió $300 después de pagar: Esteban debe $100 más.
+        base["expenses"][0]["expense_amount"] = 30300
+        datos = procesar_gastos(base)
+        self.assertEqual(datos["transferencias"], [
+            {"deudor": "Esteban", "acreedor": "Camila", "monto": 100},
+            {"deudor": "Rocío", "acreedor": "Camila", "monto": 10100},
+        ])
+        # El saldo de cada uno no cambia con los pagos: es lo que pagó menos su parte.
+        self.assertEqual(datos["balances"], {"Esteban": -10100, "Rocío": -10100, "Camila": 20200})
+
+
 class ValidarPayloadTests(SimpleTestCase):
     def assertInvalido(self, datos, fragmento):
         with self.assertRaises(PayloadInvalido) as contexto:
@@ -196,6 +302,19 @@ class ValidarPayloadTests(SimpleTestCase):
         self.assertInvalido({"expenses": [base], "people": [{"name": "Ana", "headcount": 0}]}, "entre 1 y")
         self.assertInvalido({"expenses": [base], "people": [{"name": "Ana"}, {"name": "Ana"}]}, "repetido")
         self.assertInvalido({"expenses": [base], "caps": {"Ana": -1}}, "mayor o igual a 0")
+        self.assertInvalido({"expenses": [base], "covered_by": {"Ana": []}}, "al menos una persona que cubra")
+        self.assertInvalido({"expenses": [base], "covered_by": {"Ana": "Luis"}}, "quienes cubren")
+        self.assertInvalido({"expenses": [base], "cover_split": {"Ana": "mitad"}}, "forma de repartir")
+        self.assertInvalido({"expenses": [base], "cover_split": {"Ana": "proportional"}}, "forma de repartir")
+        pago = {"from": "Luis", "to": "Ana", "amount": 500}
+        self.assertInvalido({"expenses": [base], "payments": pago}, "transferencias hechas")
+        self.assertInvalido({"expenses": [base], "payments": [{**pago, "to": "Luis"}]}, "quién la hizo")
+        self.assertInvalido({"expenses": [base], "payments": [{**pago, "from": ""}]}, "quién la hizo")
+        self.assertInvalido({"expenses": [base], "payments": [{**pago, "to": "Pedro"}]}, "no está en el grupo")
+        self.assertInvalido({"expenses": [base], "payments": [{**pago, "amount": 0}]}, "monto entero")
+        self.assertInvalido({"expenses": [base], "payments": [{**pago, "amount": 1.5}]}, "monto entero")
+        self.assertEqual(validar_payload({"expenses": [base], "payments": [pago]})["pagos"],
+                         [{"deudor": "Luis", "acreedor": "Ana", "monto": 500}])
 
 
 class ProcesarGastosViewTests(SimpleTestCase):
@@ -268,17 +387,39 @@ class NotasYTransferenciasTests(SimpleTestCase):
         self.assertEqual(datos["transferencias"], [{"deudor": "Pedro", "acreedor": "Ana", "monto": 22500}])
         self.assertEqual(datos["notas"], [
             "Pedro paga por 3 personas.",
-            "Luis no paga su parte. La diferencia la cubren Pedro y Ana, según lo que le toca a cada uno.",
+            "Luis no paga nada. Lo que falta ($6.000) lo cubren Pedro ($4.500) y Ana ($1.500).",
         ])
 
     def test_sin_excepciones_no_hay_notas(self):
         from .services import procesar_gastos
         self.assertEqual(procesar_gastos({"expenses": [gasto("Cena", 1000, "Ana", ["Ana", "Luis"])]})["notas"], [])
 
+    def test_nota_segun_lo_compartido(self):
+        from .services import procesar_gastos
+        datos = procesar_gastos({
+            "expenses": [gasto("Carne", 60000, "Bruno", ["Andrés", "Bruno"]),
+                         gasto("Verduras", 30000, "Carla", ["Andrés", "Bruno", "Carla"])],
+            "caps": {"Andrés": 30000},
+            "cover_split": {"Andrés": "shared"},
+        })
+        self.assertEqual(datos["notas"], [
+            "Andrés paga como máximo $30.000. Lo que falta ($10.000) lo cubren Bruno ($8.750) "
+            "y Carla ($1.250), según los gastos que compartieron con Andrés.",
+        ])
+
+    def test_nota_corta_aunque_cubran_muchos(self):
+        from .services import resumen_aportes
+        self.assertEqual(resumen_aportes([("Bruno", 5000), ("Carla", 5000)]), "Bruno y Carla ($5.000 cada uno)")
+        self.assertEqual(resumen_aportes([("Carlitos", 4167), ("Mirmidones", 4166)]),
+                         "Carlitos y Mirmidones (~$4.167 cada uno)")
+        self.assertEqual(resumen_aportes([(n, 2000) for n in "ABCDE"]), "5 personas ($2.000 cada uno)")
+        self.assertEqual(resumen_aportes([("A", 100), ("B", 200), ("C", 300), ("D", 400), ("E", 500)]),
+                         "A ($100), B ($200), C ($300) y 2 más")
+
     def test_tope_cubierto_por_una_sola_persona(self):
         from .services import procesar_gastos
         datos = procesar_gastos({"expenses": [gasto("Cena", 20000, "Ana", ["Ana", "Luis"])], "caps": {"Luis": 4000}})
-        self.assertEqual(datos["notas"], ["Luis paga como máximo $4.000. La diferencia la cubre Ana."])
+        self.assertEqual(datos["notas"], ["Luis paga como máximo $4.000. Lo que falta ($6.000) lo cubre Ana."])
 
 
 class ExportarPdfTests(SimpleTestCase):
@@ -299,6 +440,15 @@ class ExportarPdfTests(SimpleTestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(respuesta["Content-Type"], "application/pdf")
         self.assertRegex(respuesta["Content-Disposition"], r'attachment; filename="cuentas-claras-\d{4}-\d{2}-\d{2}\.pdf"')
+        self.assertTrue(respuesta.content.startswith(b"%PDF"))
+
+    def test_con_transferencias_hechas(self):
+        respuesta = self.post({
+            "expenses": [gasto("Cena", 30300, "Camila", ["Camila", "Esteban", "Rocío"])],
+            "payments": [{"from": "Esteban", "to": "Camila", "amount": 10000},
+                         {"from": "Rocío", "to": "Camila", "amount": 10101}],
+        })
+        self.assertEqual(respuesta.status_code, 200)
         self.assertTrue(respuesta.content.startswith(b"%PDF"))
 
     def test_nadie_debe_nada_y_nombres_con_emoji(self):

@@ -2,112 +2,382 @@
 {% load static %}
 
 {% block content %}
+{% include 'static_pages/_aparecer.html' %}
 
-<script>
-  document.addEventListener('DOMContentLoaded', () => {
-    const mobileCards = document.querySelectorAll('.mobile-lift');
-
-    function liftCard(card) {
-      card.classList.add('translate-y-[-4px]', 'shadow-md', 'bg-white');
-      card.classList.remove('translate-y-0');
-    }
-
-    function resetCard(card) {
-      card.classList.remove('translate-y-[-4px]', 'shadow-md', 'bg-white');
-      card.classList.add('translate-y-0');
-    }
-
-    if (window.innerWidth < 768) {
-      const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-          if (entry.isIntersecting) {
-            liftCard(entry.target);
-          } else {
-            resetCard(entry.target);
-          }
-        });
-      }, { threshold: 0.85 });
-
-      mobileCards.forEach(card => {
-        card.classList.add('transition', 'duration-300', 'ease-in-out', 'translate-y-0');
-        observer.observe(card);
-      });
-    }
-  });
-</script>
-
-
-<div class="bg-primary-light px-6 py-12 md:py-24">
-  <div class="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-center gap-12 text-center md:text-left">
-    <!-- Hero principal -->
-    <div class="md:w-3/5">
-      <h1 class="text-3xl md:text-5xl font-bold text-primary-dark leading-tight mb-6">
-        Divide tus gastos de forma clara, rápida y justa
+<!-- ================================================================== -->
+<!-- Portada: qué resuelve + cómo se ve el resultado                     -->
+<!-- Toda la página cuenta el mismo ejemplo: un fin de semana en Pucón.  -->
+<!-- ================================================================== -->
+<section class="px-5 pb-16 pt-10 sm:px-6 md:pb-24 md:pt-20" aria-labelledby="inicio-titulo">
+  <div class="mx-auto grid max-w-6xl items-center gap-12 md:grid-cols-2 md:gap-10 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-16">
+    <div>
+      <h1 id="inicio-titulo" class="font-title text-[2.125rem] font-bold leading-[1.1] tracking-[-0.02em] text-primary-dark sm:text-5xl md:text-[2.5rem] lg:text-5xl xl:text-[3.5rem]" data-aparecer>
+        Divide los gastos del grupo de forma clara&nbsp;y&nbsp;justa.
       </h1>
-      <p class="text-neutral-mid text-base md:text-lg mb-6">
-        Cuentas Claras está optimizada para calcular <span class="font-semibold text-secondary">el menor número de transferencias</span> posibles entre tu grupo.
+      <p class="mt-5 max-w-lg text-base leading-relaxed text-neutral-mid sm:text-lg" data-aparecer>
+        Anota quién pagó qué y Cuentas Claras calcula quién le debe a quién, con la menor cantidad de transferencias posible.
       </p>
-      <a href="{% url 'wizard' %}" class="inline-block bg-secondary hover:bg-secondary-hover text-white font-bold py-3 px-6 rounded-full text-lg transition-all duration-300 transform hover:scale-105 active:scale-95">
-        Empezar ahora
+
+      <div class="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3" data-aparecer>
+        <a href="{% url 'wizard' %}" class="cc-boton-continuar cc-boton-portada">Dividir una cuenta</a>
+        <p class="text-sm text-neutral-mid">Gratis y sin crear cuenta.</p>
+      </div>
+      <!-- Solo si hay una cuenta guardada en este dispositivo (inicio.js) -->
+      <a id="inicio-retomar" href="{% url 'wizard' %}" class="cc-retomar-inicio mt-4 hidden">
+        <span class="text-neutral-mid">Tu última cuenta:</span>
+        <span id="inicio-retomar-detalle" class="font-medium text-primary-dark"></span>
+        <span class="font-semibold text-primary">Continuar</span>
       </a>
     </div>
-    <!-- Imagen o ilustración -->
-    <div class="md:w-2/5">
-      <img src="{% static 'img/home/img-portada.png' %}" alt="Ilustración finanzas" class="w-full max-w-md mx-auto">
-    </div>
-  </div>
-</div>
 
-<!-- Sección: ¿Cómo funciona? -->
-<section class="py-20 bg-white px-6">
-  <h2 class="text-2xl md:text-3xl font-bold text-center text-primary-dark mb-14">¿Cómo funciona?</h2>
-  <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-12 max-w-6xl mx-auto">
-    <div class="flex flex-col items-center text-center">
-      <img src="{% static 'img/home/icon-participants.png' %}" alt="Participantes" class="h-20 sm:h-24 mb-4">
-      <h3 class="font-semibold text-primary-dark text-lg sm:text-xl mb-1">Participantes</h3>
-      <p class="text-base sm:text-lg text-neutral-mid">Agrega los nombres de quienes compartirán los gastos.</p>
+    <!-- Ejemplo del resultado (paso 4). Se puede tocar: inicio.js marca las transferencias. -->
+    <figure class="mx-auto w-full max-w-[25rem] md:mr-0" data-aparecer>
+      <div id="inicio-ejemplo" class="cc-tarjeta cc-ejemplo" role="group" aria-label="Ejemplo del resultado">
+        <p class="text-xs text-neutral-mid">Fin de semana en Pucón</p>
+        <h2 class="mt-0.5 font-title text-xl font-semibold tracking-[-0.01em] text-primary-dark">¿Quién le paga a quién?</h2>
+        <p class="mt-1 text-sm text-neutral-mid">$200.000 entre 5 personas: $40.000 cada una.</p>
+
+        <div id="inicio-progreso" class="mt-4">
+          <div class="flex items-center justify-between gap-3">
+            <p id="inicio-progreso-texto" class="flex items-center gap-1.5 text-xs font-medium text-primary-dark" aria-live="polite">0 de 3 hechas</p>
+            <p id="inicio-progreso-cuenta" class="text-xs tabular-nums text-neutral-mid" aria-hidden="true">Faltan $88.000</p>
+          </div>
+          <div class="cc-progreso mt-2" aria-hidden="true"><div id="inicio-progreso-barra" class="cc-progreso-barra"></div></div>
+        </div>
+
+        <ul class="mt-4 -mx-5 divide-y divide-neutral-light border-t border-neutral-light sm:-mx-8">
+          <li class="px-5 py-3 sm:px-8">
+            <p class="cc-deudor">Esteban</p>
+            <button type="button" class="cc-transferencia mt-1" aria-pressed="false" data-monto="40000">
+              <span class="cc-transferencia-marca">{% include 'static_pages/_check.html' %}</span>
+              <span class="min-w-0 flex-1 text-sm text-neutral-mid"><span class="cc-tachado">le transfiere a <span class="font-medium text-primary-dark">Camila</span></span></span>
+              <span class="shrink-0 text-base font-semibold tabular-nums text-primary-dark"><span class="cc-tachado">$40.000</span></span>
+            </button>
+          </li>
+          <li class="px-5 py-3 sm:px-8">
+            <p class="cc-deudor">Rocío</p>
+            <button type="button" class="cc-transferencia mt-1" aria-pressed="false" data-monto="40000">
+              <span class="cc-transferencia-marca">{% include 'static_pages/_check.html' %}</span>
+              <span class="min-w-0 flex-1 text-sm text-neutral-mid"><span class="cc-tachado">le transfiere a <span class="font-medium text-primary-dark">Camila</span></span></span>
+              <span class="shrink-0 text-base font-semibold tabular-nums text-primary-dark"><span class="cc-tachado">$40.000</span></span>
+            </button>
+          </li>
+          <li class="px-5 pb-1 pt-3 sm:px-8">
+            <p class="cc-deudor">Tomás</p>
+            <button type="button" class="cc-transferencia mt-1" aria-pressed="false" data-monto="8000">
+              <span class="cc-transferencia-marca">{% include 'static_pages/_check.html' %}</span>
+              <span class="min-w-0 flex-1 text-sm text-neutral-mid"><span class="cc-tachado">le transfiere a <span class="font-medium text-primary-dark">Martina</span></span></span>
+              <span class="shrink-0 text-base font-semibold tabular-nums text-primary-dark"><span class="cc-tachado">$8.000</span></span>
+            </button>
+          </li>
+        </ul>
+      </div>
+      <!-- Nota a mano: aparece después de que la tarjeta marca sola las dos primeras -->
+      <figcaption id="inicio-nota" class="cc-nota">
+        <span>Así se ve el resultado. Toca una transferencia para marcarla.</span>
+        <svg class="cc-nota-flecha" viewBox="0 0 52 44" aria-hidden="true">
+          <path d="M5 39c14-1 27-9 35-27"/>
+          <path d="M33 14.5l7.5-4 2.6 8.3"/>
+        </svg>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ================================================================== -->
+<!-- Cómo funciona: los 4 pasos del wizard con los datos del ejemplo.    -->
+<!-- La línea se llena al bajar (inicio.js), como el indicador del wizard. -->
+<!-- ================================================================== -->
+<section class="bg-white px-5 py-16 sm:px-6 md:py-24" aria-labelledby="inicio-pasos">
+  <div class="mx-auto grid max-w-6xl gap-10 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-16">
+    <div class="md:sticky md:top-24 md:self-start">
+      <h2 id="inicio-pasos" class="cc-titulo-seccion" data-aparecer>¿Cómo funciona?</h2>
+      <p class="cc-subtitulo-seccion" data-aparecer>Son los mismos cuatro pasos que vas a ver al empezar.</p>
     </div>
-    <div class="flex flex-col items-center text-center">
-      <img src="{% static 'img/home/icon-dollar.png' %}" alt="Gastos" class="h-20 sm:h-24 mb-4">
-      <h3 class="font-semibold text-primary-dark text-lg sm:text-xl mb-1">Gastos</h3>
-      <p class="text-base sm:text-lg text-neutral-mid">Registra cada gasto, quién pagó y quién participó.</p>
-    </div>
-    <div class="flex flex-col items-center text-center">
-      <img src="{% static 'img/home/icon-result-transfer.png' %}" alt="Resultados" class="h-20 sm:h-24 mb-4">
-      <h3 class="font-semibold text-primary-dark text-lg sm:text-xl mb-1">Resultado</h3>
-      <p class="text-base sm:text-lg text-neutral-mid">Obtén el balance final y sabrás quién le debe a quién.</p>
+
+    <div id="inicio-linea" class="cc-linea">
+      <span class="cc-linea-relleno" aria-hidden="true"></span>
+      <ol>
+      <li class="cc-linea-paso">
+        <span class="cc-linea-marca" aria-hidden="true"><span class="cc-linea-numero">1</span>{% include 'static_pages/_check.html' %}</span>
+        <div data-aparecer>
+          <h3 class="cc-linea-titulo">Participantes</h3>
+          <p class="cc-linea-texto">Agrega los nombres de quienes compartieron gastos. Si alguien paga por su familia, lo indicas aquí.</p>
+          <div class="cc-linea-ejemplo flex flex-wrap gap-1.5" aria-hidden="true">
+            <span class="cc-persona"><span class="cc-persona-nombre pr-3">Camila</span></span>
+            <span class="cc-persona"><span class="cc-persona-nombre pr-3">Esteban</span></span>
+            <span class="cc-persona"><span class="cc-persona-nombre pr-3">Rocío</span></span>
+            <span class="cc-persona"><span class="cc-persona-nombre pr-3">Tomás</span></span>
+            <span class="cc-persona"><span class="cc-persona-nombre pr-3">Martina</span></span>
+          </div>
+        </div>
+      </li>
+      <li class="cc-linea-paso">
+        <span class="cc-linea-marca" aria-hidden="true"><span class="cc-linea-numero">2</span>{% include 'static_pages/_check.html' %}</span>
+        <div data-aparecer>
+          <h3 class="cc-linea-titulo">Gastos</h3>
+          <p class="cc-linea-texto">Registra cada gasto con su monto, quién lo pagó y quiénes participaron.</p>
+          <ul class="cc-linea-ejemplo divide-y divide-white" aria-hidden="true">
+            <li class="cc-linea-fila"><span>Cabaña <span class="text-neutral-mid">· pagó Camila</span></span><span>$120.000</span></li>
+            <li class="cc-linea-fila"><span>Súper <span class="text-neutral-mid">· pagó Martina</span></span><span>$48.000</span></li>
+            <li class="cc-linea-fila"><span>Bencina <span class="text-neutral-mid">· pagó Tomás</span></span><span>$32.000</span></li>
+          </ul>
+        </div>
+      </li>
+      <li class="cc-linea-paso">
+        <span class="cc-linea-marca" aria-hidden="true"><span class="cc-linea-numero">3</span>{% include 'static_pages/_check.html' %}</span>
+        <div data-aparecer>
+          <h3 class="cc-linea-titulo">Reparto</h3>
+          <p class="cc-linea-texto">Revisa cuánto le toca a cada uno. Si alguien no puede pagar todo, ponle un máximo.</p>
+          <ul class="cc-linea-ejemplo divide-y divide-white" aria-hidden="true">
+            <li class="cc-linea-fila"><span>Camila</span><span>$40.000</span></li>
+            <li class="cc-linea-fila"><span>Esteban</span><span>$40.000</span></li>
+            <li class="cc-linea-fila text-neutral-mid"><span>Los otros tres</span><span>$40.000 c/u</span></li>
+          </ul>
+        </div>
+      </li>
+      <li class="cc-linea-paso">
+        <span class="cc-linea-marca" aria-hidden="true"><span class="cc-linea-numero">4</span>{% include 'static_pages/_check.html' %}</span>
+        <div data-aparecer>
+          <h3 class="cc-linea-titulo">Resultado</h3>
+          <p class="cc-linea-texto">Mira quién le transfiere a quién y cuánto.</p>
+          <div class="cc-linea-ejemplo" aria-hidden="true">
+            <p class="cc-linea-fila"><span><span class="font-semibold">Esteban</span> <span class="text-neutral-mid">le transfiere a</span> Camila</span><span>$40.000</span></p>
+            <p class="mt-1 text-xs text-neutral-mid">y 2 transferencias más, como en el ejemplo de arriba.</p>
+          </div>
+        </div>
+      </li>
+      </ol>
     </div>
   </div>
 </section>
 
-<!-- Beneficios clave -->
-<section class="bg-primary-light py-20 sm:py-24 px-6 sm:px-6 sm:mt-10">
-  <h2 class="text-2xl md:text-3xl font-bold text-center text-primary-dark mb-14">¿Por qué usar Cuentas Claras?</h2>
-  <div class="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-10">
-    <div class="mobile-lift flex items-start gap-4 p-4 rounded-xl transition-transform duration-300 hover:bg-white hover:shadow-md hover:-translate-y-1 hover:scale-105">
-      <img src="{% static 'img/home/icon-check-users-green.png' %}" alt="Evita confusiones" class="h-14 sm:h-16">
-      <p class="text-primary-dark text-base sm:text-lg">Evita confusiones en los grupos. Todo queda claro.</p>
+<!-- ================================================================== -->
+<!-- Casos de la vida real: cada uno con la pieza real de la app.        -->
+<!-- Al quedar a la vista, cada ejemplo hace lo suyo (inicio.js).        -->
+<!-- ================================================================== -->
+<section class="bg-white px-5 pb-16 sm:px-6 md:pb-24" aria-labelledby="inicio-casos">
+  <div class="mx-auto max-w-6xl border-t border-neutral-light pt-16 md:pt-24">
+    <div class="max-w-xl">
+      <h2 id="inicio-casos" class="cc-titulo-seccion" data-aparecer>¿Por qué usar Cuentas&nbsp;Claras?</h2>
+      <p class="cc-subtitulo-seccion" data-aparecer>Sirve para viajes, asados, cumpleaños, campamentos o el depto compartido.</p>
     </div>
-    <div class="mobile-lift flex items-start gap-4 p-4 rounded-xl transition-transform duration-300 hover:bg-white hover:shadow-md hover:-translate-y-1 hover:scale-105">
-      <img src="{% static 'img/home/icon-transfer-check.png' %}" alt="Optimiza transferencias" class="h-14 sm:h-16">
-      <p class="text-primary-dark text-base sm:text-lg">Calcula quién le paga a quién con <strong>el menor número de transferencias</strong>.</p>
-    </div>
-    <div class="mobile-lift flex items-start gap-4 p-4 rounded-xl transition-transform duration-300 hover:bg-white hover:shadow-md hover:-translate-y-1 hover:scale-105">
-      <img src="{% static 'img/home/icon-check-interface.png' %}" alt="Interfaz simple" class="h-14 sm:h-16">
-      <p class="text-primary-dark text-base sm:text-lg">Interfaz simple, visual y sin registros.</p>
-    </div>
+
+    <ul class="mt-10 divide-y divide-neutral-light border-y border-neutral-light md:mt-14">
+      <!-- Cupos -->
+      <li class="cc-caso" data-caso="cupos">
+        <div data-aparecer>
+          <h3 class="cc-caso-titulo">Alguien paga por su familia</h3>
+          <p class="cc-caso-texto">Cuenta como varias personas en los gastos donde participa.</p>
+        </div>
+        <div class="cc-caso-ejemplo" data-aparecer role="group" aria-label="Ejemplo: Tomás paga por su familia">
+          <!-- Los cinco del asado; Tomás cuenta por su familia -->
+          <div class="flex flex-wrap gap-1.5" aria-hidden="true">
+            <span class="cc-persona"><span class="cc-persona-nombre pr-3">Camila</span></span>
+            <span class="cc-persona"><span class="cc-persona-nombre pr-3">Esteban</span></span>
+            <span class="cc-persona"><span class="cc-persona-nombre pr-3">Rocío</span></span>
+            <span class="cc-persona"><span class="cc-persona-nombre pr-3">Martina</span></span>
+            <span class="cc-persona cc-persona-activa"><span class="cc-persona-nombre pr-1.5">Tomás <span class="cc-persona-cupos"><svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="7.5" cy="7" r="2.5" stroke="currentColor" stroke-width="1.5"/><circle cx="13.5" cy="8" r="2" stroke="currentColor" stroke-width="1.5"/><path d="M3 16c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4M12 12.6c.5-.4 1-.6 1.5-.6 2 0 3.5 1.2 3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span data-cupos-chip>3</span></span></span></span>
+          </div>
+
+          <div class="mt-3 flex items-center justify-between gap-3">
+            <p class="whitespace-nowrap text-sm text-primary-dark"><strong class="font-semibold">Tomás</strong> paga por</p>
+            <div class="flex items-center gap-2">
+              <button type="button" class="cc-stepper" data-cupos-menos aria-label="Una persona menos">−</button>
+              <span class="min-w-[4.75rem] text-center text-sm text-primary-dark" data-cupos-texto aria-live="polite">3 personas</span>
+              <button type="button" class="cc-stepper" data-cupos-mas aria-label="Una persona más">+</button>
+            </div>
+          </div>
+
+          <!-- La cuenta, para que se pueda comprobar: $126.000 se divide exacto entre 5 y 10 partes -->
+          <div class="mt-3 rounded-xl bg-white px-4 py-3 text-sm">
+            <p class="text-neutral-mid">Asado del sábado: $126.000 en <span class="text-primary-dark" data-cupos-partes>7 partes de $18.000</span>.</p>
+            <ul class="mt-2 divide-y divide-neutral-light tabular-nums">
+              <li class="flex items-baseline justify-between gap-3 py-1.5">
+                <span class="min-w-0 flex-1 text-primary-dark">Tomás <span class="text-neutral-mid" data-cupos-tomas-partes>· 3 partes</span></span>
+                <span class="w-[6.5rem] shrink-0 whitespace-nowrap text-right font-semibold text-primary-dark" data-cupos-monto>$54.000</span>
+              </li>
+              <li class="flex items-baseline justify-between gap-3 py-1.5">
+                <span class="min-w-0 flex-1 text-primary-dark">Camila, Esteban, Rocío y Martina <span class="whitespace-nowrap text-neutral-mid">· 1 parte</span></span>
+                <span class="w-[6.5rem] shrink-0 whitespace-nowrap text-right font-semibold text-primary-dark"><span data-cupos-otros>$18.000</span> c/u</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </li>
+
+      <!-- Máximo -->
+      <li class="cc-caso" data-caso="maximo">
+        <div data-aparecer>
+          <h3 class="cc-caso-titulo">Alguien no puede pagar todo</h3>
+          <p class="cc-caso-texto">Ponle un máximo y la diferencia la cubren los demás.</p>
+        </div>
+        <div class="cc-caso-ejemplo" data-aparecer aria-hidden="true">
+          <div class="flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3">
+            <span class="flex items-center gap-2 font-semibold text-primary-dark">Rocío <span class="cc-etiqueta cc-oculto whitespace-nowrap" data-max-etiqueta>Máx. $25.000</span></span>
+            <span class="whitespace-nowrap text-right">
+              <span class="cc-oculto mr-1 text-xs text-neutral-mid line-through" data-max-antes>$40.000</span>
+              <span class="inline-block w-[4.75rem] text-right font-semibold text-primary-dark" data-max-monto>$25.000</span>
+            </span>
+          </div>
+          <p class="cc-oculto mt-3 text-sm text-neutral-mid" data-max-nota>Los $15.000 que faltan los cubren los demás.</p>
+        </div>
+      </li>
+
+      <!-- Propina -->
+      <li class="cc-caso" data-caso="propina">
+        <div data-aparecer>
+          <h3 class="cc-caso-titulo">Propina incluida</h3>
+          <p class="cc-caso-texto">Un porcentaje (10% sugerido) o el monto exacto que dejaron.</p>
+        </div>
+        <div class="cc-caso-ejemplo" data-aparecer>
+          <p class="flex items-baseline justify-between gap-3 text-sm"><span class="font-medium text-primary-dark">Cena del sábado</span><span class="font-semibold tabular-nums text-primary-dark">$48.000</span></p>
+          <div class="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Propina de ejemplo">
+            <button type="button" class="cc-chip" aria-pressed="false" data-propina="5">5%</button>
+            <button type="button" class="cc-chip" aria-pressed="true" data-propina="10">10%</button>
+            <button type="button" class="cc-chip" aria-pressed="false" data-propina="15">15%</button>
+            <button type="button" class="cc-chip" aria-pressed="false" data-propina="20">20%</button>
+          </div>
+          <dl class="mt-3 text-sm" aria-live="polite">
+            <div class="flex items-baseline justify-between gap-3"><dt class="text-neutral-mid">Propina</dt><dd class="text-neutral-mid" data-propina-monto>$4.800</dd></div>
+            <div class="mt-0.5 flex items-baseline justify-between gap-3"><dt class="text-primary-dark">Total</dt><dd class="font-semibold text-primary-dark" data-propina-total>$52.800</dd></div>
+          </dl>
+        </div>
+      </li>
+
+      <!-- Compartir: el chat del grupo, donde llega el resumen como texto, PDF e imagen -->
+      <li class="cc-caso" data-caso="compartir">
+        <div data-aparecer>
+          <h3 class="cc-caso-titulo">Compártelo con el grupo</h3>
+          <p class="cc-caso-texto">Como texto para WhatsApp, en PDF o como imagen.</p>
+          <ul class="mt-4 flex flex-wrap gap-2" aria-hidden="true">
+            <li class="cc-formato" data-formato-chip="texto">
+              <svg viewBox="0 0 20 20" fill="none"><path d="M4 5.5h12M4 10h12M4 14.5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              Texto
+            </li>
+            <li class="cc-formato" data-formato-chip="pdf">
+              <svg viewBox="0 0 20 20" fill="none"><path d="M5.5 2.8h6l3 3v11.4h-9z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M11.5 2.8v3h3" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+              PDF
+            </li>
+            <li class="cc-formato" data-formato-chip="imagen">
+              <svg viewBox="0 0 20 20" fill="none"><rect x="3" y="4" width="14" height="12" rx="2.2" stroke="currentColor" stroke-width="1.6"/><circle cx="7.5" cy="8.3" r="1.3" stroke="currentColor" stroke-width="1.3"/><path d="M3.6 14.2l3.9-3.7 2.8 2.6 2-1.9 4 3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Imagen
+            </li>
+          </ul>
+        </div>
+
+        <div class="md:justify-self-end" data-aparecer aria-hidden="true">
+          <div class="cc-telefono" data-telefono>
+            <div class="cc-telefono-pantalla">
+              <div class="cc-telefono-cabecera">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-light text-primary-dark">
+                  <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none"><circle cx="7.5" cy="7" r="2.5" stroke="currentColor" stroke-width="1.5"/><circle cx="13.5" cy="8" r="2" stroke="currentColor" stroke-width="1.5"/><path d="M3 16c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4M12 12.6c.5-.4 1-.6 1.5-.6 2 0 3.5 1.2 3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </span>
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-semibold text-primary-dark">Fin de semana en Pucón</p>
+                  <p class="truncate text-[11px] text-neutral-mid">Camila, Esteban, Rocío, Tomás, Martina</p>
+                </div>
+              </div>
+
+              <div class="cc-chat">
+                <div class="cc-msj" data-msj data-escribe>
+                  <div class="cc-msj-interior"><div class="cc-globo cc-globo-otro">
+                    <p class="text-[11px] font-semibold text-secondary-hover">Camila</p>
+                    <p>¿Alguien sacó las cuentas del fin de semana?</p>
+                    <p class="cc-globo-hora">21:12</p>
+                  </div></div>
+                </div>
+                <div class="cc-msj cc-msj-mio" data-msj data-formato="texto">
+                  <div class="cc-msj-interior"><div class="cc-globo">
+                    <p class="font-semibold">Resumen de pagos (Cuentas Claras)</p>
+                    <p class="mt-1">Esteban le transfiere $40.000 a Camila</p>
+                    <p>Rocío le transfiere $40.000 a Camila</p>
+                    <p>Tomás le transfiere $8.000 a Martina</p>
+                    <p class="cc-globo-hora">21:14 <svg class="h-3 w-4" viewBox="0 0 24 16" fill="none" aria-hidden="true"><path d="M1.5 8.5l3.8 3.8L13 4.5M9.5 12.3L17.2 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></p>
+                  </div></div>
+                </div>
+                <div class="cc-msj cc-msj-mio" data-msj data-formato="pdf">
+                  <div class="cc-msj-interior"><div class="cc-globo">
+                    <div class="flex items-center gap-2.5 rounded-xl bg-white/15 p-2">
+                      <span class="flex h-10 w-8 shrink-0 items-center justify-center rounded-md bg-white text-[9px] font-bold text-secondary-hover">PDF</span>
+                      <span class="min-w-0">
+                        <span class="block truncate text-[12px] font-medium">cuentas-claras-2026-11-29.pdf</span>
+                        <span class="block text-[10px] opacity-75">1 página</span>
+                      </span>
+                    </div>
+                    <p class="cc-globo-hora">21:14 <svg class="h-3 w-4" viewBox="0 0 24 16" fill="none" aria-hidden="true"><path d="M1.5 8.5l3.8 3.8L13 4.5M9.5 12.3L17.2 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></p>
+                  </div></div>
+                </div>
+                <div class="cc-msj cc-msj-mio" data-msj data-formato="imagen">
+                  <div class="cc-msj-interior"><div class="cc-globo">
+                    <div class="w-[12.5rem] rounded-xl bg-white p-2.5 text-primary-dark">
+                      <p class="flex items-center gap-1.5 text-[10px] font-semibold"><img src="{% static 'img/logo.svg' %}" alt="" class="h-3.5 w-3.5"> Cuentas Claras</p>
+                      <p class="mt-1.5 text-[11px] font-semibold">¿Quién le paga a quién?</p>
+                      <p class="mt-1 flex justify-between text-[10px]"><span>Esteban → Camila</span><span class="font-semibold">$40.000</span></p>
+                      <p class="flex justify-between text-[10px]"><span>Rocío → Camila</span><span class="font-semibold">$40.000</span></p>
+                      <p class="flex justify-between text-[10px]"><span>Tomás → Martina</span><span class="font-semibold">$8.000</span></p>
+                    </div>
+                    <p class="cc-globo-hora">21:15 <svg class="h-3 w-4" viewBox="0 0 24 16" fill="none" aria-hidden="true"><path d="M1.5 8.5l3.8 3.8L13 4.5M9.5 12.3L17.2 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></p>
+                  </div></div>
+                </div>
+                <div class="cc-msj" data-msj data-escribe>
+                  <div class="cc-msj-interior"><div class="cc-globo cc-globo-otro">
+                    <p class="text-[11px] font-semibold text-primary">Esteban</p>
+                    <p>Listo, ya le transferí a Camila.</p>
+                    <p class="cc-globo-hora">21:17</p>
+                  </div></div>
+                </div>
+                <!-- "Escribiendo…": solo se ve durante la animación -->
+                <div class="cc-msj cc-msj-oculto" data-escribiendo>
+                  <div class="cc-msj-interior"><div class="cc-globo cc-globo-otro cc-puntos"><span></span><span></span><span></span></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="mt-3 text-center md:text-right">
+            <button type="button" class="cc-link cc-tactil invisible text-sm" data-repetir tabindex="-1">Ver de nuevo</button>
+          </p>
+        </div>
+      </li>
+
+      <!-- Guardado -->
+      <li class="cc-caso" data-caso="retomar">
+        <div data-aparecer>
+          <h3 class="cc-caso-titulo">Sigue otro día</h3>
+          <p class="cc-caso-texto">Lo que anotas queda guardado en tu celular, aunque cierres la página.</p>
+        </div>
+        <div class="cc-caso-ejemplo" data-aparecer aria-hidden="true">
+          <div class="cc-oculto flex items-center gap-3 rounded-xl bg-white py-2.5 pl-4 pr-2 shadow-sm" data-retomar-ejemplo>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-semibold text-primary-dark">Tu última cuenta</p>
+              <p class="text-xs leading-snug text-neutral-mid">5 personas · 3 gastos · $200.000 · ayer</p>
+            </div>
+            <span class="cc-boton-chico">Continuar</span>
+          </div>
+        </div>
+      </li>
+    </ul>
   </div>
 </section>
 
-
-<!-- Mini Sobre el Proyecto -->
-<section class="bg-white py-20 px-6 text-center">
-  <h2 class="text-2xl md:text-3xl font-bold text-primary-dark mb-6">Sobre el proyecto</h2>
-  <p class="text-neutral-mid max-w-2xl mx-auto text-base sm:text-lg md:text-lg">
-    Cuentas Claras es un proyecto personal nacido del deseo de simplificar la vida de quienes comparten gastos. Ya sea un viaje, cumpleaños o convivencia: todo se resuelve con unos pocos clics.
+<!-- ================================================================== -->
+<!-- Cierre                                                               -->
+<!-- ================================================================== -->
+<section class="px-5 py-16 sm:px-6 md:py-20" aria-labelledby="inicio-cierre">
+  <div class="mx-auto flex max-w-6xl flex-col gap-8 md:flex-row md:items-end md:justify-between">
+    <div class="max-w-xl" data-aparecer>
+      <h2 id="inicio-cierre" class="cc-titulo-seccion">¿Se viene un viaje o un&nbsp;asado?</h2>
+      <p class="cc-subtitulo-seccion">Anota los gastos a medida que salen y al final comparte el resumen con tu grupo.</p>
+    </div>
+    <a href="{% url 'wizard' %}" class="cc-boton-continuar cc-boton-portada shrink-0 self-start whitespace-nowrap md:self-auto" data-aparecer>Dividir una cuenta</a>
+  </div>
+  <p class="mx-auto mt-12 max-w-6xl border-t border-primary-dark/10 pt-6 text-sm text-neutral-mid">
+    ¿Cómo nació?
+    <a href="{% url 'about' %}" class="cc-link">Conoce el proyecto</a>
   </p>
-  <a href="{% url 'wizard' %}" class="mt-10 inline-block bg-secondary hover:bg-secondary-hover text-white font-bold py-3 px-6 rounded-full text-base sm:text-lg transition-all duration-300 transform hover:scale-105 active:scale-95">
-    Empezar ahora
-  </a>
 </section>
+{% endblock %}
+
+{% block js %}
+<script type="module" src="{% static 'js/inicio.js' %}"></script>
 {% endblock %}

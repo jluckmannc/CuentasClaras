@@ -1,6 +1,9 @@
 // imagenResultado.js
 // Dibuja el resumen "¿Quién le paga a quién?" como imagen PNG, con el mismo
 // estilo de la página, para compartirla (por ejemplo, en WhatsApp).
+// Si ya hay transferencias hechas, se ve como en la pantalla: el avance ("1 de 3
+// hechas · Faltan $3.200", con su barra), un check en lo hecho (tachado) y un
+// círculo vacío en lo pendiente. Si nadie ha transferido, solo quién le paga a quién.
 // Usa solo <canvas>: no necesita librerías.
 import { formatearPesos } from './format.js';
 
@@ -17,7 +20,9 @@ const COLOR = {
   texto: '#0a2540',
   gris: '#6c757d',
   linea: '#e0e0e0',
-  notas: '#f1f6fb'
+  notas: '#f1f6fb',
+  exito: '#48cae4',                // accent.success: "Todo pagado"
+  marca: 'rgba(108, 117, 125, 0.4)' // círculo de lo pendiente (como en la pantalla)
 };
 
 const fuente = (peso, tamano) => `${peso} ${tamano}px Poppins, system-ui, sans-serif`;
@@ -68,18 +73,39 @@ function rectanguloRedondo(ctx, x, y, ancho, alto, radio) {
   ctx.roundRect ? ctx.roundRect(x, y, ancho, alto, radio) : ctx.rect(x, y, ancho, alto);
 }
 
-function agruparPorDeudor(transferencias) {
-  const grupos = new Map();
-  transferencias.forEach((t) => {
-    if (!grupos.has(t.deudor)) grupos.set(t.deudor, []);
-    grupos.get(t.deudor).push(t);
-  });
-  return [...grupos.entries()];
+function check(ctx, cx, cy, escala = 1) {
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - 7 * escala, cy + 1 * escala);
+  ctx.lineTo(cx - 2 * escala, cy + 6 * escala);
+  ctx.lineTo(cx + 8 * escala, cy - 6 * escala);
+  ctx.stroke();
+}
+
+// Marca de cada transferencia: check sobre círculo lleno (hecha) o círculo vacío (pendiente).
+function marca(ctx, cx, cy, hecha) {
+  ctx.beginPath();
+  ctx.arc(cx, cy, hecha ? 17 : 15, 0, Math.PI * 2);
+  if (hecha) {
+    ctx.fillStyle = COLOR.texto;
+    ctx.fill();
+    check(ctx, cx, cy);
+  } else {
+    ctx.strokeStyle = COLOR.marca;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
 }
 
 // Recorre el diseño completo. Si `ctx` dibuja, pinta; siempre devuelve el alto.
 function componer(ctx, datos, imagenLogo, dibujar) {
-  const { transferencias, hechas, notas, total, fecha, claveDe } = datos;
+  const { filas: grupos, notas, total, fecha } = datos;
+  const todas = grupos.flatMap(([, filas]) => filas);
+  const hechas = todas.filter((f) => f.hecha).length;
+  const conEstado = hechas > 0; // marcas y avance solo si alguien ya transfirió
   let y = MARGEN + RELLENO;
 
   // Encabezado: logo, nombre y fecha
@@ -107,13 +133,47 @@ function componer(ctx, datos, imagenLogo, dibujar) {
   }
   y += 72 + 40 + 24;
 
+  // Avance, como en la pantalla: "1 de 3 hechas" y "Faltan $3.200" con la barra
+  // debajo; al completar, "Todo pagado" con la barra llena.
+  if (conEstado) {
+    const completo = hechas === todas.length;
+    if (dibujar) {
+      if (completo) {
+        ctx.fillStyle = COLOR.exito;
+        ctx.beginPath();
+        ctx.arc(X0 + 16, y + 13, 16, 0, Math.PI * 2);
+        ctx.fill();
+        check(ctx, X0 + 16, y + 13, 0.85);
+        ctx.fillStyle = COLOR.texto;
+        ctx.font = fuente(500, 28);
+        ctx.fillText('Todo pagado', X0 + 44, y + 1);
+      } else {
+        ctx.fillStyle = COLOR.texto;
+        ctx.font = fuente(500, 28);
+        ctx.fillText(`${hechas} de ${todas.length} hechas`, X0, y + 1);
+        const falta = todas.filter((f) => !f.hecha).reduce((suma, f) => suma + f.monto, 0);
+        ctx.fillStyle = COLOR.gris;
+        ctx.font = fuente(400, 28);
+        ctx.textAlign = 'right';
+        ctx.fillText(`Faltan ${formatearPesos(falta)}`, X1, y + 1);
+        ctx.textAlign = 'left';
+      }
+      ctx.fillStyle = COLOR.linea;
+      rectanguloRedondo(ctx, X0, y + 54, CONTENIDO, 12, 6);
+      ctx.fill();
+      ctx.fillStyle = completo ? COLOR.exito : COLOR.texto;
+      rectanguloRedondo(ctx, X0, y + 54, Math.max(12, CONTENIDO * (hechas / todas.length)), 12, 6);
+      ctx.fill();
+    }
+    y += 54 + 12 + 40;
+  }
+
   const linea = (posicion) => {
     if (!dibujar) return;
     ctx.fillStyle = COLOR.linea;
     ctx.fillRect(X0, posicion, CONTENIDO, 2);
   };
 
-  const grupos = agruparPorDeudor(transferencias);
   if (!grupos.length) {
     if (dibujar) {
       ctx.fillStyle = COLOR.texto;
@@ -128,7 +188,7 @@ function componer(ctx, datos, imagenLogo, dibujar) {
     linea(y);
     grupos.forEach(([deudor, pagos]) => {
       y += 32;
-      const todasHechas = pagos.every((t) => hechas.has(claveDe(t)));
+      const todasHechas = pagos.every((t) => t.hecha);
       if (dibujar) {
         ctx.font = fuente(600, 36);
         ctx.fillStyle = todasHechas ? COLOR.gris : COLOR.texto;
@@ -137,7 +197,7 @@ function componer(ctx, datos, imagenLogo, dibujar) {
       y += 54;
 
       pagos.forEach((t) => {
-        const hecha = hechas.has(claveDe(t));
+        const { hecha } = t;
         if (dibujar) {
           const monto = formatearPesos(t.monto);
           ctx.font = fuente(600, 36);
@@ -148,34 +208,29 @@ function componer(ctx, datos, imagenLogo, dibujar) {
           ctx.textAlign = 'left';
 
           let x = X0;
-          if (hecha) {
-            // Marca de "hecha": círculo con check
-            ctx.fillStyle = COLOR.texto;
-            ctx.beginPath();
-            ctx.arc(X0 + 16, y + 21, 16, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 4;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.beginPath();
-            ctx.moveTo(X0 + 9, y + 22);
-            ctx.lineTo(X0 + 14, y + 27);
-            ctx.lineTo(X0 + 24, y + 15);
-            ctx.stroke();
-            x += 48;
+          // Centros medidos con Poppins: el texto (30 px, arriba en y + 3) tiene su
+          // centro visual en y + 16, igual que la marca en la pantalla.
+          if (conEstado) {
+            marca(ctx, X0 + 17, y + 16, hecha);
+            x += 54;
           }
 
+          // "le transfiere a" en gris y el nombre destacado, como en la pantalla.
+          const prefijo = 'le transfiere a ';
           ctx.font = fuente(400, 30);
+          const anchoPrefijo = ctx.measureText(prefijo).width;
           ctx.fillStyle = COLOR.gris;
-          const texto = recortar(ctx, `le transfiere a ${t.acreedor}`, X1 - anchoMonto - 32 - x);
-          ctx.fillText(texto, x, y + 3);
+          ctx.fillText(prefijo, x, y + 3);
+          ctx.font = fuente(500, 30);
+          const nombre = recortar(ctx, t.acreedor, X1 - anchoMonto - 32 - x - anchoPrefijo);
+          ctx.fillStyle = hecha ? COLOR.gris : COLOR.texto;
+          ctx.fillText(nombre, x + anchoPrefijo, y + 3);
 
           if (hecha) {
+            // Tachado, como en la pantalla.
             ctx.fillStyle = COLOR.gris;
-            const anchoTexto = ctx.measureText(texto).width;
-            ctx.fillRect(x, y + 22, anchoTexto, 2);
-            ctx.fillRect(X1 - anchoMonto, y + 22, anchoMonto, 2);
+            ctx.fillRect(x, y + 18, anchoPrefijo + ctx.measureText(nombre).width, 2);
+            ctx.fillRect(X1 - anchoMonto, y + 18, anchoMonto, 2);
           }
         }
         y += 54;
@@ -215,7 +270,7 @@ function componer(ctx, datos, imagenLogo, dibujar) {
   return y + RELLENO + MARGEN;
 }
 
-// datos: { transferencias, hechas: Set, claveDe, notas, total }
+// datos: { filas: [[deudor, filas]] (ver filasPorDeudor en calculos.js), notas, total }
 // Devuelve un File PNG.
 export async function crearImagen(datos) {
   await prepararFuentes();

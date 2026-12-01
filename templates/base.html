@@ -5,8 +5,28 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cuentas Claras</title>
-  <link rel="icon" href="{% static 'img/logo.png' %}" type="image/png">
+  <title>{% block titulo %}Cuentas Claras · Divide gastos en grupo{% endblock %}</title>
+  <meta name="description" content="Anota quién pagó qué y Cuentas Claras calcula quién le debe a quién, con la menor cantidad de transferencias posible. Gratis y sin crear cuenta.">
+  <meta name="theme-color" content="#0a2540">
+
+  <!-- Íconos: SVG para navegadores modernos, .ico de respaldo y el del celular -->
+  <link rel="icon" href="{% static 'img/logo.svg' %}" type="image/svg+xml">
+  <link rel="icon" href="{% static 'img/favicon.ico' %}" sizes="48x48">
+  <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
+
+  <!-- Vista previa al compartir el enlace (WhatsApp, redes, iMessage) -->
+  {% static 'img/og-cuentas-claras.png' as imagen_compartir %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Cuentas Claras">
+  <meta property="og:locale" content="es_CL">
+  <meta property="og:title" content="Cuentas Claras · ¿Quién le debe a quién?">
+  <meta property="og:description" content="Divide gastos en grupo con la menor cantidad de transferencias. Gratis y sin crear cuenta.">
+  <meta property="og:url" content="{{ request.build_absolute_uri }}">
+  <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ imagen_compartir }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Cuentas Claras: ejemplo de quién le transfiere a quién">
+  <meta name="twitter:card" content="summary_large_image">
 
   <!-- Poppins se carga desde static/fonts (ver static/css/tailwind.css) -->
   <link rel="preload" href="{% static 'fonts/Poppins/Poppins-Regular.ttf' %}" as="font" type="font/ttf" crossorigin>
@@ -28,7 +48,10 @@
           mobileMenu.classList.remove('max-h-0');
           mobileMenu.classList.add('max-h-[300px]');
         }
+        // Cerrado, el menú no se ve: sus enlaces no deben recibir foco con Tab.
+        mobileMenu.inert = isOpen;
         menuBtn.setAttribute('aria-expanded', String(!isOpen));
+        menuBtn.setAttribute('aria-label', isOpen ? 'Abrir menú' : 'Cerrar menú');
       });
     });
   </script>
@@ -43,7 +66,7 @@
         <!-- Logo -->
         <div class="flex-shrink-0">
           <a href="{% url 'home' %}" class="flex items-center">
-            <img class="h-8 w-8" src="{% static 'img/logo.png' %}" alt="">
+            <img class="h-8 w-8" src="{% static 'img/logo.svg' %}" alt="" width="32" height="32">
             <span class="ml-2 font-bold text-lg">Cuentas Claras</span>
           </a>
         </div>
@@ -70,7 +93,7 @@
     </div>
     <!-- Menú móvil -->
     {% with actual=request.resolver_match.url_name %}
-    <div id="mobile-menu" class="md:hidden max-h-0 overflow-hidden transition-all duration-500 ease-in-out">
+    <div id="mobile-menu" inert class="md:hidden max-h-0 overflow-hidden transition-all duration-500 ease-in-out">
       <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
         <a href="{% url 'home' %}" {% if actual == 'home' %}aria-current="page"{% endif %} class="cc-nav-link block text-base">Inicio</a>
         <a href="{% url 'wizard' %}" {% if actual == 'wizard' %}aria-current="page"{% endif %} class="cc-nav-link block text-base">Organizar gastos</a>

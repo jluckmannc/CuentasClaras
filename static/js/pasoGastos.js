@@ -2,7 +2,7 @@
 // Paso 2: registrar gastos (qué, cuánto, quién pagó, entre quiénes, propina).
 // Un solo formulario sirve para agregar y para editar.
 import { participantsList, gastosList } from './stateManager.js';
-import { formatearPesos, formatearDigitos, enlazarCampoMonto, montoDesdeTexto, unirLista, plural } from './format.js';
+import { formatearPesos, formatearDigitos, enlazarCampoMonto, montoDesdeTexto, marcarProblemaMonto, unirLista, plural } from './format.js';
 import { h, icono, chip, marcarCampo, mostrarMensaje, mostrarAviso, confirmar, desplazarHasta, enfocarCampo as enfocarTexto } from './ui.js';
 import { transicionar, transicionarLista, aparecer, desvanecer, colapsar, girarFlecha, terminarAnimaciones } from './animaciones.js';
 import { PROPINAS_SUGERIDAS, PROPINA_PREDETERMINADA, totalDe, propinaDe, propinaEsMonto, dividirGasto, cuposDe } from './calculos.js';
@@ -134,7 +134,9 @@ export function mostrarPasoGastos() {
   const nombres = new Set(participantsList.map((p) => p.nombre));
   borrador.participantes = new Set([...borrador.participantes].filter((n) => nombres.has(n)));
   if (!nombres.has(borrador.pagador)) borrador.pagador = '';
-  if (editando && !gastosList.includes(editando)) editando = null;
+  // Si se borró el gasto que se editaba (por ejemplo, al quitar a quien lo pagó),
+  // se descarta la edición: su texto no queda como un gasto nuevo.
+  if (editando && !gastosList.includes(editando)) reiniciarFormulario();
 
   if (!editando && formularioVacio()) {
     borrador.participantes = new Set(nombres);
@@ -158,6 +160,8 @@ function reiniciarFormulario() {
   borrador.propina = null;
   ultimoPorcentaje = PROPINA_PREDETERMINADA;
   el.propinaMonto.value = '';
+  marcarProblemaMonto(el.monto);
+  marcarProblemaMonto(el.propinaMonto);
   mostrarErrores([]);
   renderFormulario();
   renderLista();
@@ -183,6 +187,8 @@ function llenarFormulario(gasto) {
     if (borrador.propina !== null) ultimoPorcentaje = borrador.propina;
     el.propinaMonto.value = '';
   }
+  marcarProblemaMonto(el.monto);
+  marcarProblemaMonto(el.propinaMonto);
   mostrarErrores([]);
   renderFormulario();
   renderLista();
@@ -202,6 +208,17 @@ function gastoDesdeBorrador() {
 }
 
 function guardar() {
+  // Un monto mal escrito ("-1200", "1,500") no se guarda ni se corrige solo:
+  // el campo ya muestra el motivo; se lleva el foco ahí.
+  if (marcarProblemaMonto(el.monto)) {
+    enfocarTexto(el.monto);
+    return;
+  }
+  if (borrador.propina === 'monto' && marcarProblemaMonto(el.propinaMonto)) {
+    enfocarTexto(el.propinaMonto);
+    return;
+  }
+
   const gasto = gastoDesdeBorrador();
   const faltantes = [];
   if (!gasto.expense_name) faltantes.push('nombre');
@@ -234,6 +251,16 @@ function guardar() {
   mostrarAviso(`Gasto agregado: ${gasto.expense_name}`);
   resaltarTarjeta(gasto);
   enfocarTexto(el.nombre, { preventScroll: true });
+}
+
+// El gasto que se está editando (o null): el paso 1 avisa si se va a borrar.
+export function gastoEnEdicion() {
+  return editando;
+}
+
+// Antes de avanzar (con Continuar o la barra de pasos).
+export function puedeSalirDeGastos() {
+  return puedeSalir();
 }
 
 async function puedeSalir() {
