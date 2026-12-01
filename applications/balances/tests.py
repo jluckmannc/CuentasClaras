@@ -313,3 +313,20 @@ class ExportarPdfTests(SimpleTestCase):
         respuesta = self.post(malo)
         self.assertEqual(respuesta.status_code, 400)
         self.assertIn("propina", respuesta.json()["error"])
+
+
+class DescripcionEntreTests(SimpleTestCase):
+    def test_entre_todos_solo_si_incluye_a_todo_el_grupo(self):
+        from .pdf import descripcion_entre
+        from .services import calcular
+
+        # Cena de Ana, Benjamín y Cami; después se suman Diego y Elisa al grupo
+        # sin gastos propios. La cena no es "entre todos".
+        resultado = calcular({
+            "expenses": [gasto("Cena", 9000, "Ana", ["Ana", "Benjamín", "Cami"])],
+            "people": [{"name": n} for n in ["Ana", "Benjamín", "Cami", "Diego", "Elisa"]],
+        })
+        self.assertEqual(descripcion_entre(["Ana", "Benjamín", "Cami"], resultado["personas"]),
+                         "entre Ana, Benjamín y Cami")
+        self.assertEqual(descripcion_entre(["Elisa", "Ana", "Diego", "Cami", "Benjamín"], resultado["personas"]),
+                         "entre todos")

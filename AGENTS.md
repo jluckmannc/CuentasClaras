@@ -78,7 +78,8 @@ CuentasClaras/
 │       ├── pasoReparto.js        # paso 3
 │       ├── pasoResultado.js      # paso 4 (resultado y compartir)
 │       ├── imagenResultado.js    # paso 4: imagen PNG del resumen (canvas)
-│       ├── guardado.js           # último resultado en localStorage
+│       ├── guardado.js           # lo ingresado y las marcas, en localStorage
+│       ├── autoguardado.js       # guarda después de cada cambio
 │       ├── calculos.js           # cálculo del reparto (funciones puras)
 │       ├── calculadora.js        # calculadora del campo monto
 │       ├── format.js             # formato de montos, nombres y textos
@@ -154,6 +155,10 @@ En el paso 1 se puede indicar que alguien "paga por más personas" (`cupos`, por
 
 La vista previa la calcula `static/js/calculos.js`; el resultado final lo calcula el backend con las mismas reglas (ver sección 5).
 
+### Guardado en el dispositivo
+
+Todo lo ingresado (personas, gastos, máximos, en qué paso se iba) y las transferencias marcadas como hechas se guarda en localStorage después de cada cambio (`autoguardado.js` + `guardado.js`), no solo al llegar al Resultado. Al recargar en cualquier paso se recupera; al volver otro día, el paso 1 ofrece "Tu última cuenta" con un botón Continuar que lleva al paso donde se iba. "Empezar de nuevo" lo borra. No se envía a ningún servidor.
+
 ### Paso 4 — Resultado
 
 El frontend envía los gastos a `POST /procesar-gastos/`. El backend calcula cuánto le toca a cada uno, cuánto pagó, su balance y las transferencias necesarias.
@@ -161,8 +166,9 @@ El frontend envía los gastos a `POST /procesar-gastos/`. El backend calcula cu�
 La pantalla es minimalista:
 
 - las transferencias se muestran agrupadas por quien paga ("Esteban le transfiere a Camila $21.000");
-- cada transferencia se puede tocar para marcarla como hecha; queda guardado en el dispositivo (`guardado.js`, localStorage) junto con los datos, y se puede retomar desde el paso 1 ("Tu último resumen") o recargando el paso 4;
+- cada transferencia se puede tocar para marcarla como hecha;
 - las excepciones (cupos, montos máximos) se explican en una nota (`notas` de la respuesta);
+- "Ver cuánto pagó cada uno" despliega, solo si se pide, cuánto le tocaba y cuánto pagó cada persona (sin agregar contenido a la vista principal);
 - si nadie le debe a nadie, se dice así;
 - se comparte como PDF (`POST /exportar-pdf/`, archivo real generado en el servidor), como imagen PNG (generada en el navegador con canvas) o como texto con formato de WhatsApp. En el celular se abre el menú de compartir del sistema; en el computador se descarga.
 

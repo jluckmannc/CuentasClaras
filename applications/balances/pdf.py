@@ -250,20 +250,28 @@ def _personas(pdf: _Documento, resultado: dict):
         ])
 
 
+def descripcion_entre(participantes: list[str], personas) -> str:
+    """
+    "entre todos" solo si el gasto incluye a todo el grupo (también a quienes no
+    tienen gastos); si no, los nombres. Ej.: una cena de Ana, Benjamín y Cami en
+    un grupo de cinco dice "entre Ana, Benjamín y Cami".
+    """
+    unicos = list(dict.fromkeys(participantes))
+    grupo = {p.nombre for p in personas}
+    if set(unicos) == grupo:
+        return "entre todos"
+    return f"entre {unir_lista(unicos)}"
+
+
 def _gastos(pdf: _Documento, resultado: dict):
     pdf.etiqueta_seccion("Gastos")
-    grupo = [p.nombre for p in resultado["personas"] if p.cuota_base > 0]
     anchos = (ANCHO - 56, 56)
     _encabezado_tabla(pdf, [(anchos[0], "Gasto", "L"), (anchos[1], "Monto", "R")])
     gastos = resultado["gastos"]
     for indice, gasto in enumerate(gastos):
         if indice == len(gastos) - 1:
             pdf.asegurar_espacio(24)  # que el Total no quede solo en otra página
-        participantes = list(dict.fromkeys(gasto["participants"]))
-        if len(participantes) == len(grupo) and set(participantes) == set(grupo):
-            entre = "entre todos"
-        else:
-            entre = f"entre {unir_lista(participantes)}"
+        entre = descripcion_entre(gasto["participants"], resultado["personas"])
         propina = gasto.get("propina", 0)
         _fila_tabla(pdf, [
             (anchos[0], gasto["expense_name"] or "Gasto", f"Pagó {gasto['payer']} · {entre}", AZUL_OSCURO, "L"),
