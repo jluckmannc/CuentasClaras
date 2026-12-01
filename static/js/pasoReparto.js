@@ -17,14 +17,23 @@ let revisarBarra = () => {};
 const filasAbiertas = new Set();
 // Persona cuyo máximo se está editando ('' si ninguna) y quiénes cubren lo que
 // le falta mientras se edita (null = todos los demás, que es lo predeterminado),
-// y cómo se reparte entre ellos ('iguales' o 'proporcional', según su parte).
+// y cómo se reparte entre ellos ('iguales' o 'compartido': según los gastos que
+// compartieron con esa persona).
 const edicion = { persona: '', cubren: null, forma: 'iguales' };
 
 // Cada opción muestra los montos que resultan (si ya hay monto): así se entiende
 // sin explicaciones. Antes de escribir el monto, una frase corta.
 const FORMAS = [
-  { valor: 'iguales', titulo: 'En partes iguales', ayuda: 'Todos ponen lo mismo.' },
-  { valor: 'proporcional', titulo: 'Según lo que consumió cada uno', ayuda: 'Pone más quien consumió más.' }
+  {
+    valor: 'iguales',
+    titulo: () => 'En partes iguales',
+    ayuda: () => 'Todos ponen lo mismo.'
+  },
+  {
+    valor: 'compartido',
+    titulo: (persona) => `Según lo que compartieron con ${persona}`,
+    ayuda: (persona) => `Lo que falta de cada gasto lo ponen quienes lo compartieron con ${persona}.`
+  }
 ];
 
 // Igual que render(), pero animado: filas que se abren/cierran y el editor que
@@ -135,7 +144,7 @@ function cubrenConEdicion() {
 function formaConEdicion(valor = edicion.forma) {
   const forma = { ...formaCubrir };
   delete forma[edicion.persona];
-  if (valor === 'proporcional') forma[edicion.persona] = 'proporcional';
+  if (valor === 'compartido') forma[edicion.persona] = 'compartido';
   return forma;
 }
 
@@ -147,7 +156,7 @@ function filaDe(nombre) {
 function abrirEditor(nombre) {
   edicion.persona = nombre;
   edicion.cubren = cubrenReparto[nombre] ? new Set(cubrenReparto[nombre]) : null;
-  edicion.forma = formaCubrir[nombre] === 'proporcional' ? 'proporcional' : 'iguales';
+  edicion.forma = formaCubrir[nombre] === 'compartido' ? 'compartido' : 'iguales';
   filasAbiertas.add(nombre);
   const tope = topesReparto[nombre];
   el.input.value = tope !== undefined ? formatearDigitos(String(tope)) : '';
@@ -227,7 +236,7 @@ function renderExplicacion() {
     const quienes = sim.aportes.length === 1
       ? `los cubre ${sim.aportes[0].nombre}`
       : `los cubren ${unirLista(sim.aportes.map((a) => `${a.nombre} (${formatearPesos(a.monto)})`))}${
-        edicion.forma === 'proporcional' ? ', según lo que consumió cada uno' : ''
+        edicion.forma === 'compartido' ? `, según los gastos que compartieron con ${persona}` : ''
       }`;
     texto = `${inicio} Faltan ${formatearPesos(sim.diferencia)}: ${quienes}.`;
   } else if (sim.estado === 'sin-cubren') {
@@ -250,7 +259,7 @@ function guardarMaximo() {
   topesReparto[persona] = sim.monto;
   if (edicion.cubren) cubrenReparto[persona] = candidatosParaCubrir(persona).filter((n) => edicion.cubren.has(n));
   else delete cubrenReparto[persona];
-  if (edicion.forma === 'proporcional') formaCubrir[persona] = 'proporcional';
+  if (edicion.forma === 'compartido') formaCubrir[persona] = 'compartido';
   else delete formaCubrir[persona];
   edicion.persona = '';
   edicion.cubren = null;
@@ -287,7 +296,7 @@ function renderCubren() {
   );
 }
 
-// "En partes iguales" o "Según lo que consumió cada uno": solo tiene sentido si
+// "En partes iguales" o "Según lo que compartieron con X": solo tiene sentido si
 // cubren dos o más. Los botones se crean una vez al abrir el editor y después
 // solo se actualizan (así no pierden el foco al elegir).
 function renderForma() {
@@ -310,7 +319,7 @@ function renderForma() {
         h(
           'span',
           { class: 'min-w-0' },
-          h('span', { class: 'block text-sm font-medium text-primary-dark' }, titulo),
+          h('span', { class: 'block text-sm font-medium text-primary-dark' }, titulo(edicion.persona)),
           h('span', { class: 'block text-xs text-neutral-mid', dataset: { rol: 'vista' } })
         )
       )
@@ -335,7 +344,7 @@ function actualizarForma() {
     boton.setAttribute('aria-checked', String(edicion.forma === valor));
     const sim = simulacion(valor);
     boton.querySelector('[data-rol="vista"]').textContent =
-      sim.estado === 'ok' ? resumenAportes(sim.aportes) : FORMAS.find((f) => f.valor === valor).ayuda;
+      sim.estado === 'ok' ? resumenAportes(sim.aportes) : FORMAS.find((f) => f.valor === valor).ayuda(edicion.persona);
   });
 }
 

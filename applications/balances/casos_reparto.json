@@ -1,77 +1,26 @@
 {
   "_descripcion": "Casos del reparto (cuánto le toca a cada persona). Los usan las pruebas del backend (tests.py) y sirven para verificar que static/js/calculos.js dé lo mismo. Los montos de 'gastos' ya incluyen propina.",
   "casos": [
-    {
-      "nombre": "Paga por varias personas: auto de $30.000 entre Pedro (3), Ana y Luis",
-      "personas": [{"name": "Pedro", "headcount": 3}, {"name": "Ana"}, {"name": "Luis"}],
-      "gastos": [{"expense_name": "Auto", "expense_amount": 30000, "payer": "Ana", "participants": ["Pedro", "Ana", "Luis"]}],
-      "topes": {},
-      "cuotas": {"Pedro": 18000, "Ana": 6000, "Luis": 6000}
-    },
-    {
-      "nombre": "Resto mayor: $10.000 entre 3",
-      "personas": [{"name": "Ana"}, {"name": "Luis"}, {"name": "Pedro"}],
-      "gastos": [{"expense_name": "Once", "expense_amount": 10000, "payer": "Ana", "participants": ["Ana", "Luis", "Pedro"]}],
-      "topes": {},
-      "cuotas": {"Ana": 3334, "Luis": 3333, "Pedro": 3333}
-    },
-    {
-      "nombre": "Empate de restos con cupos distintos: $100 entre pesos 1, 2, 1, 2",
-      "personas": [{"name": "A"}, {"name": "B", "headcount": 2}, {"name": "C"}, {"name": "D", "headcount": 2}],
-      "gastos": [{"expense_name": "X", "expense_amount": 100, "payer": "A", "participants": ["A", "B", "C", "D"]}],
-      "topes": {},
-      "cuotas": {"A": 17, "B": 33, "C": 17, "D": 33}
-    },
-    {
-      "nombre": "Tope simple: A paga como máximo $5.000",
-      "personas": [{"name": "A"}, {"name": "B"}, {"name": "C"}, {"name": "D"}],
-      "gastos": [{"expense_name": "Cabaña", "expense_amount": 56000, "payer": "A", "participants": ["A", "B", "C", "D"]}],
-      "topes": {"A": 5000},
-      "cuotas": {"A": 5000, "B": 17000, "C": 17000, "D": 17000}
-    },
-    {
-      "nombre": "Invitado: tope $0",
-      "personas": [{"name": "A"}, {"name": "B"}, {"name": "C"}, {"name": "D"}],
-      "gastos": [{"expense_name": "Cabaña", "expense_amount": 56000, "payer": "A", "participants": ["A", "B", "C", "D"]}],
-      "topes": {"A": 0},
-      "cuotas": {"A": 0, "B": 18667, "C": 18667, "D": 18666}
-    },
-    {
-      "nombre": "Cascada: al repartir el tope de A, B supera su propio tope",
-      "personas": [{"name": "A"}, {"name": "B"}, {"name": "C"}, {"name": "D"}],
-      "gastos": [{"expense_name": "Cabaña", "expense_amount": 56000, "payer": "A", "participants": ["A", "B", "C", "D"]}],
-      "topes": {"A": 5000, "B": 15000},
-      "cuotas": {"A": 5000, "B": 15000, "C": 18000, "D": 18000}
-    },
+    {"nombre": "Paga por varias personas: auto de $30.000 entre Pedro (3), Ana y Luis", "personas": [{"name": "Pedro", "headcount": 3}, {"name": "Ana"}, {"name": "Luis"}], "gastos": [{"expense_name": "Auto", "expense_amount": 30000, "payer": "Ana", "participants": ["Pedro", "Ana", "Luis"]}], "topes": {}, "cuotas": {"Pedro": 18000, "Ana": 6000, "Luis": 6000}},
+    {"nombre": "Resto mayor: $10.000 entre 3", "personas": [{"name": "Ana"}, {"name": "Luis"}, {"name": "Pedro"}], "gastos": [{"expense_name": "Once", "expense_amount": 10000, "payer": "Ana", "participants": ["Ana", "Luis", "Pedro"]}], "topes": {}, "cuotas": {"Ana": 3334, "Luis": 3333, "Pedro": 3333}},
+    {"nombre": "Empate de restos con cupos distintos: $100 entre pesos 1, 2, 1, 2", "personas": [{"name": "A"}, {"name": "B", "headcount": 2}, {"name": "C"}, {"name": "D", "headcount": 2}], "gastos": [{"expense_name": "X", "expense_amount": 100, "payer": "A", "participants": ["A", "B", "C", "D"]}], "topes": {}, "cuotas": {"A": 17, "B": 33, "C": 17, "D": 33}},
+    {"nombre": "Tope simple: A paga como máximo $5.000", "personas": [{"name": "A"}, {"name": "B"}, {"name": "C"}, {"name": "D"}], "gastos": [{"expense_name": "Cabaña", "expense_amount": 56000, "payer": "A", "participants": ["A", "B", "C", "D"]}], "topes": {"A": 5000}, "cuotas": {"A": 5000, "B": 17000, "C": 17000, "D": 17000}},
+    {"nombre": "Invitado: tope $0", "personas": [{"name": "A"}, {"name": "B"}, {"name": "C"}, {"name": "D"}], "gastos": [{"expense_name": "Cabaña", "expense_amount": 56000, "payer": "A", "participants": ["A", "B", "C", "D"]}], "topes": {"A": 0}, "cuotas": {"A": 0, "B": 18667, "C": 18667, "D": 18666}},
+    {"nombre": "Cascada: al repartir el tope de A, B supera su propio tope", "personas": [{"name": "A"}, {"name": "B"}, {"name": "C"}, {"name": "D"}], "gastos": [{"expense_name": "Cabaña", "expense_amount": 56000, "payer": "A", "participants": ["A", "B", "C", "D"]}], "topes": {"A": 5000, "B": 15000}, "cuotas": {"A": 5000, "B": 15000, "C": 18000, "D": 18000}},
     {"nombre": "Partes iguales: lo que falta se reparte igual aunque a B le toque más que a C", "personas": [{"name": "A"}, {"name": "B"}, {"name": "C"}], "gastos": [{"expense_name": "Cena", "expense_amount": 30000, "payer": "A", "participants": ["A", "B"]}, {"expense_name": "Bus", "expense_amount": 30000, "payer": "B", "participants": ["A", "B", "C"]}], "topes": {"A": 0}, "cuotas": {"A": 0, "B": 37500, "C": 22500}},
     {"nombre": "Vegana: Andrés paga como máximo $30.000 y lo que falta lo cubren Bruno y Carla por igual", "personas": [{"name": "Andrés"}, {"name": "Bruno"}, {"name": "Carla"}], "gastos": [{"expense_name": "Carne", "expense_amount": 60000, "payer": "Bruno", "participants": ["Andrés", "Bruno"]}, {"expense_name": "Verduras", "expense_amount": 30000, "payer": "Carla", "participants": ["Andrés", "Bruno", "Carla"]}], "topes": {"Andrés": 30000}, "cuotas": {"Andrés": 30000, "Bruno": 45000, "Carla": 15000}},
     {"nombre": "Elegir quiénes cubren: Carla no cubre la carne de Andrés", "personas": [{"name": "Andrés"}, {"name": "Bruno"}, {"name": "Carla"}], "gastos": [{"expense_name": "Carne", "expense_amount": 60000, "payer": "Bruno", "participants": ["Andrés", "Bruno"]}, {"expense_name": "Verduras", "expense_amount": 30000, "payer": "Carla", "participants": ["Andrés", "Bruno", "Carla"]}], "topes": {"Andrés": 30000}, "cubren": {"Andrés": ["Bruno"]}, "cuotas": {"Andrés": 30000, "Bruno": 50000, "Carla": 10000}},
-    {"nombre": "Según su parte: A no paga y B, a quien le toca más, pone más que C", "personas": [{"name": "A"}, {"name": "B"}, {"name": "C"}], "gastos": [{"expense_name": "Cena", "expense_amount": 30000, "payer": "A", "participants": ["A", "B"]}, {"expense_name": "Bus", "expense_amount": 30000, "payer": "B", "participants": ["A", "B", "C"]}], "topes": {"A": 0}, "forma": {"A": "proportional"}, "cuotas": {"A": 0, "B": 42857, "C": 17143}},
-    {"nombre": "Vegana según su parte: Bruno (le tocan $40.000) pone $8.000 y Carla ($10.000) pone $2.000", "personas": [{"name": "Andrés"}, {"name": "Bruno"}, {"name": "Carla"}], "gastos": [{"expense_name": "Carne", "expense_amount": 60000, "payer": "Bruno", "participants": ["Andrés", "Bruno"]}, {"expense_name": "Verduras", "expense_amount": 30000, "payer": "Carla", "participants": ["Andrés", "Bruno", "Carla"]}], "topes": {"Andrés": 30000}, "forma": {"Andrés": "proportional"}, "cuotas": {"Andrés": 30000, "Bruno": 48000, "Carla": 12000}},
-    {"nombre": "Según su parte y eligiendo quiénes cubren: solo Bruno", "personas": [{"name": "Andrés"}, {"name": "Bruno"}, {"name": "Carla"}], "gastos": [{"expense_name": "Carne", "expense_amount": 60000, "payer": "Bruno", "participants": ["Andrés", "Bruno"]}, {"expense_name": "Verduras", "expense_amount": 30000, "payer": "Carla", "participants": ["Andrés", "Bruno", "Carla"]}], "topes": {"Andrés": 30000}, "forma": {"Andrés": "proportional"}, "cubren": {"Andrés": ["Bruno"]}, "cuotas": {"Andrés": 30000, "Bruno": 50000, "Carla": 10000}},
+    {"nombre": "Según lo compartido con Andrés: lo que falta de la carne lo pone Bruno y lo de las verduras, Bruno y Carla", "personas": [{"name": "Andrés"}, {"name": "Bruno"}, {"name": "Carla"}], "gastos": [{"expense_name": "Carne", "expense_amount": 60000, "payer": "Bruno", "participants": ["Andrés", "Bruno"]}, {"expense_name": "Verduras", "expense_amount": 30000, "payer": "Carla", "participants": ["Andrés", "Bruno", "Carla"]}], "topes": {"Andrés": 30000}, "forma": {"Andrés": "shared"}, "cuotas": {"Andrés": 30000, "Bruno": 48750, "Carla": 11250}},
+    {"nombre": "Según lo compartido, eligiendo quiénes cubren: solo Bruno", "personas": [{"name": "Andrés"}, {"name": "Bruno"}, {"name": "Carla"}], "gastos": [{"expense_name": "Carne", "expense_amount": 60000, "payer": "Bruno", "participants": ["Andrés", "Bruno"]}, {"expense_name": "Verduras", "expense_amount": 30000, "payer": "Carla", "participants": ["Andrés", "Bruno", "Carla"]}], "topes": {"Andrés": 30000}, "forma": {"Andrés": "shared"}, "cubren": {"Andrés": ["Bruno"]}, "cuotas": {"Andrés": 30000, "Bruno": 50000, "Carla": 10000}},
+    {"nombre": "Según lo compartido con un gasto solo de Andrés: esa parte la cubren todos por igual", "personas": [{"name": "Andrés"}, {"name": "Bruno"}, {"name": "Carla"}], "gastos": [{"expense_name": "Carne", "expense_amount": 60000, "payer": "Bruno", "participants": ["Andrés", "Bruno"]}, {"expense_name": "Verduras", "expense_amount": 30000, "payer": "Carla", "participants": ["Andrés", "Bruno", "Carla"]}, {"expense_name": "Café", "expense_amount": 10000, "payer": "Andrés", "participants": ["Andrés"]}], "topes": {"Andrés": 30000}, "forma": {"Andrés": "shared"}, "cuotas": {"Andrés": 30000, "Bruno": 56000, "Carla": 14000}},
+    {"nombre": "Según lo compartido con cupos: en la cena Pedro (3) pone 3 partes", "personas": [{"name": "Pedro", "headcount": 3}, {"name": "Ana"}, {"name": "Luis"}], "gastos": [{"expense_name": "Cena", "expense_amount": 50000, "payer": "Pedro", "participants": ["Pedro", "Ana", "Luis"]}, {"expense_name": "Taxi", "expense_amount": 10000, "payer": "Luis", "participants": ["Ana", "Luis"]}], "topes": {"Ana": 0}, "forma": {"Ana": "shared"}, "cuotas": {"Pedro": 37500, "Ana": 0, "Luis": 22500}},
     {"nombre": "Cascada con elección: B cubre a A, se pasa de su propio máximo y su exceso lo cubren C y D", "personas": [{"name": "A"}, {"name": "B"}, {"name": "C"}, {"name": "D"}], "gastos": [{"expense_name": "Cabaña", "expense_amount": 56000, "payer": "A", "participants": ["A", "B", "C", "D"]}], "topes": {"A": 2000, "B": 20000}, "cubren": {"A": ["B"]}, "cuotas": {"A": 2000, "B": 20000, "C": 17000, "D": 17000}},
     {"nombre": "Paga por varias personas: lo que falta se reparte contando cupos (Pedro pone 3 partes)", "personas": [{"name": "Pedro", "headcount": 3}, {"name": "Ana"}, {"name": "Luis"}], "gastos": [{"expense_name": "Auto", "expense_amount": 30000, "payer": "Ana", "participants": ["Pedro", "Ana", "Luis"]}], "topes": {"Luis": 0}, "cuotas": {"Pedro": 22500, "Ana": 7500, "Luis": 0}},
     {"nombre": "Imposible con elección: A y B se cubren solo entre ellos y ambos tienen máximo", "personas": [{"name": "A"}, {"name": "B"}, {"name": "C"}], "gastos": [{"expense_name": "Cena", "expense_amount": 30000, "payer": "C", "participants": ["A", "B", "C"]}], "topes": {"A": 0, "B": 5000}, "cubren": {"A": ["B"], "B": ["A"]}, "invalido": true},
-    {
-      "nombre": "Familia: Pedro cubre 4 y Sofía 2 (almuerzo ya incluye 10% de propina)",
-      "personas": [{"name": "Pedro", "headcount": 4}, {"name": "Ana"}, {"name": "Luis"}, {"name": "Sofía", "headcount": 2}],
-      "gastos": [
-        {"expense_name": "Bencina viaje", "expense_amount": 48000, "payer": "Pedro", "participants": ["Pedro", "Ana", "Luis", "Sofía"]},
-        {"expense_name": "Almuerzo en ruta", "expense_amount": 70400, "payer": "Ana", "participants": ["Pedro", "Ana", "Luis", "Sofía"]},
-        {"expense_name": "Entradas al parque", "expense_amount": 30000, "payer": "Luis", "participants": ["Ana", "Luis", "Sofía"]}
-      ],
-      "topes": {},
-      "cuotas": {"Pedro": 59200, "Ana": 22300, "Luis": 22300, "Sofía": 44600}
-    },
+    {"nombre": "Familia: Pedro cubre 4 y Sofía 2 (almuerzo ya incluye 10% de propina)", "personas": [{"name": "Pedro", "headcount": 4}, {"name": "Ana"}, {"name": "Luis"}, {"name": "Sofía", "headcount": 2}], "gastos": [{"expense_name": "Bencina viaje", "expense_amount": 48000, "payer": "Pedro", "participants": ["Pedro", "Ana", "Luis", "Sofía"]}, {"expense_name": "Almuerzo en ruta", "expense_amount": 70400, "payer": "Ana", "participants": ["Pedro", "Ana", "Luis", "Sofía"]}, {"expense_name": "Entradas al parque", "expense_amount": 30000, "payer": "Luis", "participants": ["Ana", "Luis", "Sofía"]}], "topes": {}, "cuotas": {"Pedro": 59200, "Ana": 22300, "Luis": 22300, "Sofía": 44600}},
     {"nombre": "Cabaña $200.000 entre 4 (caso de las pruebas antiguas)", "personas": [{"name": "Ana"}, {"name": "Luis"}, {"name": "Carlos"}, {"name": "Sofía"}], "gastos": [{"expense_name": "Cabaña", "expense_amount": 200000, "payer": "Ana", "participants": ["Ana", "Luis", "Carlos", "Sofía"]}], "topes": {}, "cuotas": {"Ana": 50000, "Luis": 50000, "Carlos": 50000, "Sofía": 50000}},
     {"nombre": "Redondeo acumulado: 8 gastos de $10.000 entre 3 se redondean una sola vez", "personas": [{"name": "A"}, {"name": "B"}, {"name": "C"}], "gastos": [{"expense_name": "Gasto 1", "expense_amount": 10000, "payer": "A", "participants": ["A", "B", "C"]}, {"expense_name": "Gasto 2", "expense_amount": 10000, "payer": "A", "participants": ["A", "B", "C"]}, {"expense_name": "Gasto 3", "expense_amount": 10000, "payer": "A", "participants": ["A", "B", "C"]}, {"expense_name": "Gasto 4", "expense_amount": 10000, "payer": "A", "participants": ["A", "B", "C"]}, {"expense_name": "Gasto 5", "expense_amount": 10000, "payer": "A", "participants": ["A", "B", "C"]}, {"expense_name": "Gasto 6", "expense_amount": 10000, "payer": "A", "participants": ["A", "B", "C"]}, {"expense_name": "Gasto 7", "expense_amount": 10000, "payer": "A", "participants": ["A", "B", "C"]}, {"expense_name": "Gasto 8", "expense_amount": 10000, "payer": "A", "participants": ["A", "B", "C"]}], "topes": {}, "cuotas": {"A": 26667, "B": 26667, "C": 26666}},
     {"nombre": "Doggis, Fantasilandia, Locomoción y Hospedaje (caso de las pruebas antiguas)", "personas": [{"name": "Pedro"}, {"name": "Ignacia"}, {"name": "Alberto"}, {"name": "Ángel"}, {"name": "Tamara"}, {"name": "Joaquín"}, {"name": "Isidora"}], "gastos": [{"expense_name": "Doggis", "expense_amount": 65520, "payer": "Alberto", "participants": ["Pedro", "Ignacia", "Alberto", "Ángel"]}, {"expense_name": "Fantasilandia", "expense_amount": 124970, "payer": "Ángel", "participants": ["Pedro", "Tamara", "Joaquín", "Alberto", "Isidora", "Ángel"]}, {"expense_name": "Locomoción", "expense_amount": 36420, "payer": "Isidora", "participants": ["Pedro", "Joaquín", "Isidora", "Ángel"]}, {"expense_name": "Hospedaje", "expense_amount": 96400, "payer": "Tamara", "participants": ["Pedro", "Tamara", "Ignacia", "Joaquín", "Alberto", "Isidora", "Ángel"]}], "topes": {}, "cuotas": {"Pedro": 60085, "Ignacia": 30151, "Alberto": 50980, "Ángel": 60085, "Tamara": 34600, "Joaquín": 43705, "Isidora": 43704}},
-    {
-      "nombre": "Topes imposibles: nadie queda para cubrir la diferencia",
-      "personas": [{"name": "A"}, {"name": "B"}],
-      "gastos": [{"expense_name": "Cena", "expense_amount": 20000, "payer": "A", "participants": ["A", "B"]}],
-      "topes": {"A": 1000, "B": 1000},
-      "invalido": true
-    }
+    {"nombre": "Topes imposibles: nadie queda para cubrir la diferencia", "personas": [{"name": "A"}, {"name": "B"}], "gastos": [{"expense_name": "Cena", "expense_amount": 20000, "payer": "A", "participants": ["A", "B"]}], "topes": {"A": 1000, "B": 1000}, "invalido": true}
   ]
 }

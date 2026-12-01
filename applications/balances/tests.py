@@ -26,7 +26,7 @@ def reparto(caso):
     entrada = entrada_de(caso)
     return calcular_reparto(entrada["gastos"], cupos=entrada["cupos"], topes=entrada["topes"],
                             orden=entrada["orden"], cubren=entrada["cubren"],
-                            proporcional=entrada["proporcional"])
+                            compartido=entrada["compartido"])
 
 
 def gasto(nombre, monto, pagador, participantes):
@@ -202,6 +202,7 @@ class ValidarPayloadTests(SimpleTestCase):
         self.assertInvalido({"expenses": [base], "covered_by": {"Ana": []}}, "al menos una persona que cubra")
         self.assertInvalido({"expenses": [base], "covered_by": {"Ana": "Luis"}}, "quienes cubren")
         self.assertInvalido({"expenses": [base], "cover_split": {"Ana": "mitad"}}, "forma de repartir")
+        self.assertInvalido({"expenses": [base], "cover_split": {"Ana": "proportional"}}, "forma de repartir")
 
 
 class ProcesarGastosViewTests(SimpleTestCase):
@@ -281,17 +282,17 @@ class NotasYTransferenciasTests(SimpleTestCase):
         from .services import procesar_gastos
         self.assertEqual(procesar_gastos({"expenses": [gasto("Cena", 1000, "Ana", ["Ana", "Luis"])]})["notas"], [])
 
-    def test_nota_segun_su_parte(self):
+    def test_nota_segun_lo_compartido(self):
         from .services import procesar_gastos
         datos = procesar_gastos({
             "expenses": [gasto("Carne", 60000, "Bruno", ["Andrés", "Bruno"]),
                          gasto("Verduras", 30000, "Carla", ["Andrés", "Bruno", "Carla"])],
             "caps": {"Andrés": 30000},
-            "cover_split": {"Andrés": "proportional"},
+            "cover_split": {"Andrés": "shared"},
         })
         self.assertEqual(datos["notas"], [
-            "Andrés paga como máximo $30.000. Lo que falta ($10.000) lo cubren Bruno ($8.000) "
-            "y Carla ($2.000), según lo que consumió cada uno.",
+            "Andrés paga como máximo $30.000. Lo que falta ($10.000) lo cubren Bruno ($8.750) "
+            "y Carla ($1.250), según los gastos que compartieron con Andrés.",
         ])
 
     def test_tope_cubierto_por_una_sola_persona(self):

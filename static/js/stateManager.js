@@ -7,7 +7,7 @@
 // topesReparto: { [nombre]: montoMaximo }  (paso 3, "paga como máximo")
 // cubrenReparto: { [nombre con máximo]: [quienes cubren lo que le falta] }. Solo
 //   se guarda si se eligió a algunos; si no está, lo cubren todos los demás.
-// formaCubrir: { [nombre con máximo]: 'proporcional' } si lo que falta se reparte
+// formaCubrir: { [nombre con máximo]: 'compartido' } si lo que falta se reparte
 //   según la parte de cada uno; si no está, en partes iguales.
 import { leerGuardado } from './guardado.js';
 
@@ -272,7 +272,7 @@ export function cargarDatos({ participantes = [], gastos = [], topes = {}, cubre
   });
   Object.keys(formaCubrir).forEach((nombre) => delete formaCubrir[nombre]);
   Object.entries(forma || {}).forEach(([nombre, valor]) => {
-    if (valor === 'proporcional') formaCubrir[nombre] = valor;
+    if (valor === 'compartido') formaCubrir[nombre] = valor;
   });
 }
 

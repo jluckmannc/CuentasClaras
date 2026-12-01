@@ -14,9 +14,13 @@ previa del paso 3; ambos deben dar exactamente los mismos montos):
    quienes se eligieron para cubrirlo; si no se eligió a nadie en particular,
    todos los demás que tienen gastos. Ej.: faltan $10.000 y cubren Bruno y
    Carla -> $5.000 cada uno, aunque a Bruno le toque más que a Carla.
-   También se puede repartir "según su parte" (proporcional a lo que le toca
-   a cada uno): si a Bruno le tocan $40.000 y a Carla $10.000, Bruno pone
-   $8.000 y Carla $2.000.
+   También se puede repartir "según lo que compartieron con esa persona": lo
+   que falta se divide entre los gastos de quien tiene tope (según lo que le
+   tocaba en cada uno) y lo de cada gasto lo cubren quienes lo compartieron
+   con ella. Ej.: Andrés debe $30.000 de carne (con Bruno) y $10.000 de
+   verduras (con Bruno y Carla) y paga como máximo $30.000: de los $10.000
+   que faltan, $7.500 son de carne (Bruno) y $2.500 de verduras (Bruno y Carla
+   $1.250 cada uno) -> Bruno $8.750 y Carla $1.250.
 4. Todo es en pesos enteros y con aritmética exacta. Primero se suma lo que
    le toca a cada uno en todos los gastos como fracción exacta y se redondea
    una sola vez al final, con el método del resto mayor (empate: el que
@@ -48,6 +52,7 @@ class Persona:
     tope: int | None = None
     con_tope: bool = False       # el tope efectivamente lo limitó
     detalle: list = field(default_factory=list)  # [(nombre_gasto, monto)]
+    pesos_gasto: list = field(default_factory=list)  # [(índice del gasto, parte exacta en ese gasto)]
 
     @property
     def balance(self) -> int:
@@ -83,7 +88,7 @@ def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
                      topes: dict[str, int] | None = None,
                      orden: list[str] | None = None,
                      cubren: dict[str, list[str]] | None = None,
-                     proporcional: set[str] | None = None) -> list[Persona]:
+                     compartido: set[str] | None = None) -> list[Persona]:
     """
     Devuelve una Persona por cada nombre, con su cuota, lo pagado y su balance.
 
@@ -91,8 +96,8 @@ def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
     - `topes`: {nombre: monto máximo}.
     - `cubren`: {nombre con tope: [quienes cubren lo que le falta]}; si no
       está, lo cubren todos los demás que tienen gastos.
-    - `proporcional`: nombres con tope cuyo faltante se reparte según la parte
-      de cada uno, en vez de en partes iguales.
+    - `compartido`: nombres con tope cuyo faltante se reparte según los gastos
+      que compartieron con esa persona, en vez de en partes iguales.
     - `orden`: orden del grupo (el de la pantalla). Define los desempates del
       redondeo; los nombres que no estén se agregan en el orden en que aparecen
       en los gastos.
@@ -102,7 +107,7 @@ def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
     cupos = cupos or {}
     topes = topes or {}
     cubren = cubren or {}
-    proporcional = set(proporcional or ())
+    compartido = set(compartido or ())
 
     personas: dict[str, Persona] = {}
 
@@ -123,11 +128,13 @@ def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
         divisiones.append((gasto, nombres, sum(persona(n).cupos for n in nombres)))
     comun = lcm(*(suma for _, _, suma in divisiones)) if divisiones else 1
 
-    for gasto, nombres, suma_cupos in divisiones:
+    for indice, (gasto, nombres, suma_cupos) in enumerate(divisiones):
         factor = comun // suma_cupos
         montos = repartir_entero(gasto["expense_amount"], [persona(n).cupos for n in nombres])
         for nombre, monto in zip(nombres, montos):
-            persona(nombre).peso += gasto["expense_amount"] * persona(nombre).cupos * factor
+            parte_exacta = gasto["expense_amount"] * persona(nombre).cupos * factor
+            persona(nombre).peso += parte_exacta
+            persona(nombre).pesos_gasto.append((indice, parte_exacta))
             persona(nombre).detalle.append((gasto.get("expense_name", ""), monto))
 
     # Lo pagado se registra después, para que los pagadores que no participan
@@ -144,20 +151,23 @@ def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
     # 3. Topes.
     for p in lista:
         p.tope = topes.get(p.nombre)
-    _aplicar_topes(lista, cubren, proporcional)
+    _aplicar_topes(lista, cubren, compartido, [nombres for _, nombres, _ in divisiones])
     return lista
 
 
 def _aplicar_topes(personas: list[Persona], cubren: dict[str, list[str]],
-                   proporcional: set[str]) -> None:
+                   compartido: set[str], participantes_por_gasto: list[list[str]]) -> None:
     """
-    Quien tiene tope menor a su parte queda fijo en su tope. Lo que le falta se
-    reparte entre quienes lo cubren —los elegidos en `cubren[nombre]` o, si no
-    hay elección, todos los demás que tienen gastos—:
-      - en partes iguales por persona (contando cupos), o
-      - si `nombre` está en `proporcional`, según la parte exacta de cada uno
-        (`peso`): a quien le toca más, pone más.
-    Quien ya quedó fijo en su tope no cubre a nadie.
+    Quien tiene tope menor a su parte queda fijo en su tope. Lo que le falta lo
+    cubren los elegidos en `cubren[nombre]` o, si no hay elección, todos los
+    demás que tienen gastos. Quien ya quedó fijo en su tope no cubre a nadie.
+
+      - En partes iguales: por persona (contando cupos).
+      - Si `nombre` está en `compartido`: lo que falta se divide entre los
+        gastos de esa persona según lo que le tocaba en cada uno, y lo de cada
+        gasto lo cubren, por partes iguales (contando cupos), quienes lo
+        compartieron con ella. Lo de un gasto que nadie compartió con ella (o
+        cuyos participantes no cubren) va a todos los que cubren, por igual.
 
     Si al cubrir alguien supera su propio tope, queda fijo en su tope y lo que
     le sobra lo cubren sus propios cubridores. Se repite hasta que nadie supere
@@ -183,19 +193,33 @@ def _aplicar_topes(personas: list[Persona], cubren: dict[str, list[str]],
             p.con_tope = True
             fijados.add(p.nombre)
 
-            segun_su_parte = p.nombre in proporcional
             elegidos = cubren.get(p.nombre)
             disponibles = [
                 q for q in personas
                 if q is not p and q.nombre not in fijados
                 and (q.nombre in elegidos if elegidos is not None else q.cuota_base > 0)
-                # Según su parte, a quien no tiene gastos no le toca poner nada.
-                and (q.peso > 0 if segun_su_parte else True)
             ]
+
+            if p.nombre in compartido and p.pesos_gasto:
+                sin_cubrir = 0
+                partes = repartir_entero(falta, [peso for _, peso in p.pesos_gasto])
+                for (indice, _), parte in zip(p.pesos_gasto, partes):
+                    if not parte:
+                        continue
+                    en_el_gasto = set(participantes_por_gasto[indice])
+                    quienes = [q for q in disponibles if q.nombre in en_el_gasto]
+                    if not quienes:
+                        sin_cubrir += parte
+                        continue
+                    for q, monto in zip(quienes, repartir_entero(parte, [q.cupos for q in quienes])):
+                        q.cuota += monto
+                falta = sin_cubrir
+                if not falta:
+                    continue
+
             if not disponibles:
                 raise RepartoInvalido(f"No queda nadie para cubrir lo que no paga {p.nombre}.")
-            pesos = [q.peso if segun_su_parte else q.cupos for q in disponibles]
-            for q, monto in zip(disponibles, repartir_entero(falta, pesos)):
+            for q, monto in zip(disponibles, repartir_entero(falta, [q.cupos for q in disponibles])):
                 q.cuota += monto
 
 

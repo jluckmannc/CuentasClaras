@@ -28,7 +28,7 @@ const estado = {
 // - people: cuántas personas cubre cada uno (en el orden del grupo);
 // - caps: "paga como máximo" del paso 3;
 // - covered_by: quiénes cubren lo que no paga cada persona con máximo (solo si se eligió);
-// - cover_split: "proportional" si eso se reparte según la parte de cada uno (si no, partes iguales).
+// - cover_split: "shared" si lo de cada gasto lo cubren quienes lo compartieron (si no, partes iguales).
 export function construirPayload() {
   const caps = Object.fromEntries(
     Object.entries(topesReparto).filter(([, monto]) => monto !== null && monto !== undefined)
@@ -42,7 +42,7 @@ export function construirPayload() {
     caps,
     covered_by: coveredBy,
     cover_split: Object.fromEntries(
-      Object.keys(formaCubrir).filter((nombre) => nombre in caps).map((nombre) => [nombre, 'proportional'])
+      Object.keys(formaCubrir).filter((nombre) => nombre in caps).map((nombre) => [nombre, 'shared'])
     )
   };
 }

@@ -9,7 +9,8 @@
 // 3. Topes: quien tiene tope paga como máximo ese monto. Lo que le falta lo cubren,
 //    en partes iguales por persona (contando cupos), quienes se eligieron para
 //    cubrirlo; si no se eligió a nadie, todos los demás que tienen gastos.
-//    También se puede repartir "según su parte": a quien le toca más, pone más.
+//    También se puede repartir "según lo compartido": lo que falta de cada gasto lo
+//    cubren quienes compartieron ese gasto con la persona que tiene tope.
 // 4. Todo se trabaja en pesos enteros con aritmética exacta. Lo que le toca a
 //    cada uno en todos los gastos se suma como fracción exacta y se redondea una
 //    sola vez al final (método del resto mayor; empate: el que va primero). Así
@@ -101,14 +102,14 @@ const mcm = (a, b) => (a / mcd(a, b)) * b;
 // la parte exacta en un gasto es monto * cupos / suma_cupos.
 export function calcularCuotas(participantes, gastos) {
   const personas = new Map(
-    participantes.map((p) => [p.nombre, { nombre: p.nombre, cupos: cuposDe(p), base: 0, peso: 0n, detalle: [] }])
+    participantes.map((p) => [p.nombre, { nombre: p.nombre, cupos: cuposDe(p), base: 0, peso: 0n, pesosGasto: [], detalle: [] }])
   );
 
   const divisiones = gastos.map((gasto, indice) => {
     const partes = dividirGasto(gasto, participantes);
     partes.forEach(({ nombre }) => {
       if (!personas.has(nombre)) {
-        personas.set(nombre, { nombre, cupos: 1, base: 0, peso: 0n, detalle: [] });
+        personas.set(nombre, { nombre, cupos: 1, base: 0, peso: 0n, pesosGasto: [], detalle: [] });
       }
     });
     const sumaCupos = BigInt(partes.reduce((suma, parte) => suma + parte.cupos, 0));
@@ -120,7 +121,9 @@ export function calcularCuotas(participantes, gastos) {
     const monto = BigInt(totalDe(gasto));
     partes.forEach((parte) => {
       const persona = personas.get(parte.nombre);
-      persona.peso += monto * BigInt(parte.cupos) * (comun / sumaCupos);
+      const parteExacta = monto * BigInt(parte.cupos) * (comun / sumaCupos);
+      persona.peso += parteExacta;
+      persona.pesosGasto.push({ indice, peso: parteExacta });
       persona.detalle.push({ indice, gasto: gasto.expense_name, monto: parte.monto });
     });
   });
@@ -131,18 +134,22 @@ export function calcularCuotas(participantes, gastos) {
   repartirEntero(total, lista.map((p) => p.peso)).forEach((monto, i) => {
     lista[i].base = monto;
   });
-  return { total, personas: lista };
+  const participantesPorGasto = divisiones.map(({ partes }) => partes.map((parte) => parte.nombre));
+  return { total, personas: lista, participantesPorGasto };
 }
 
 // Aplica los topes sobre las cuotas base. Quien tiene tope menor a su parte
 // queda fijo en su tope; lo que le falta se reparte entre quienes lo cubren
 // (los elegidos en `cubren[nombre]` o, si no hay elección, todos los demás que
 // tienen gastos): en partes iguales por persona (contando cupos) o, si
-// forma[nombre] === 'proporcional', según la parte exacta de cada uno.
+// forma[nombre] === 'compartido', según los gastos que compartieron con ella:
+// lo que falta se divide entre sus gastos (según lo que le tocaba en cada uno) y
+// lo de cada gasto lo cubren, por igual, quienes lo compartieron con ella. Lo de
+// un gasto que nadie compartió con ella va a todos los que cubren, por igual.
 // Si al cubrir alguien supera su propio tope, queda fijo y su exceso lo cubren
 // sus propios cubridores. Mismo algoritmo y mismo orden que
 // calculators._aplicar_topes, para que los montos sean idénticos.
-export function aplicarTopes(personas, topes = {}, cubren = {}, forma = {}) {
+export function aplicarTopes(personas, topes = {}, cubren = {}, forma = {}, participantesPorGasto = []) {
   const topeDe = (p) => {
     const tope = topes[p.nombre];
     return tope === undefined || tope === null ? null : Math.round(Number(tope) || 0);
@@ -163,16 +170,29 @@ export function aplicarTopes(personas, topes = {}, cubren = {}, forma = {}) {
       cuota.set(p.nombre, tope);
       fijados.add(p.nombre);
 
-      const segunSuParte = forma[p.nombre] === 'proporcional';
       const elegidos = Array.isArray(cubren[p.nombre]) ? new Set(cubren[p.nombre]) : null;
       const disponibles = personas.filter(
-        (q) =>
-          q !== p &&
-          !fijados.has(q.nombre) &&
-          (elegidos ? elegidos.has(q.nombre) : q.base > 0) &&
-          // Según su parte, a quien no tiene gastos no le toca poner nada.
-          (!segunSuParte || q.peso > 0n)
+        (q) => q !== p && !fijados.has(q.nombre) && (elegidos ? elegidos.has(q.nombre) : q.base > 0)
       );
+      const sumar = (lista, monto) =>
+        repartirEntero(monto, lista.map((q) => q.cupos ?? 1)).forEach((parte, i) => {
+          cuota.set(lista[i].nombre, cuota.get(lista[i].nombre) + parte);
+        });
+
+      let porCubrir = falta;
+      if (forma[p.nombre] === 'compartido' && p.pesosGasto?.length) {
+        porCubrir = 0;
+        const partes = repartirEntero(falta, p.pesosGasto.map((g) => g.peso));
+        p.pesosGasto.forEach(({ indice }, i) => {
+          if (!partes[i]) return;
+          const enElGasto = new Set(participantesPorGasto[indice] || []);
+          const quienes = disponibles.filter((q) => enElGasto.has(q.nombre));
+          if (!quienes.length) porCubrir += partes[i];
+          else sumar(quienes, partes[i]);
+        });
+        if (!porCubrir) continue;
+      }
+
       if (!disponibles.length) {
         return {
           valido: false,
@@ -180,11 +200,7 @@ export function aplicarTopes(personas, topes = {}, cubren = {}, forma = {}) {
           personas: personas.map((q) => ({ ...q, monto: q.base, delta: 0, tope: topes[q.nombre] ?? null, conTope: false }))
         };
       }
-      const pesos = disponibles.map((q) => (segunSuParte ? q.peso : q.cupos ?? 1));
-      repartirEntero(falta, pesos).forEach((monto, i) => {
-        const nombre = disponibles[i].nombre;
-        cuota.set(nombre, cuota.get(nombre) + monto);
-      });
+      sumar(disponibles, porCubrir);
     }
   }
 
@@ -205,7 +221,7 @@ export function aplicarTopes(personas, topes = {}, cubren = {}, forma = {}) {
 }
 
 export function calcularReparto({ participantes, gastos, topes = {}, cubren = {}, forma = {} }) {
-  const { total, personas } = calcularCuotas(participantes, gastos);
-  const resultado = aplicarTopes(personas, topes, cubren, forma);
+  const { total, personas, participantesPorGasto } = calcularCuotas(participantes, gastos);
+  const resultado = aplicarTopes(personas, topes, cubren, forma, participantesPorGasto);
   return { total, ...resultado };
 }

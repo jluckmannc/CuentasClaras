@@ -33,18 +33,18 @@ def calcular(datos) -> dict:
         topes=entrada["topes"],
         orden=entrada["orden"],
         cubren=entrada["cubren"],
-        proporcional=entrada["proporcional"],
+        compartido=entrada["compartido"],
     )
     return {
         "gastos": entrada["gastos"],
         "personas": personas,
         "transferencias": calcular_transferencias(personas),
         "total": sum(g["expense_amount"] for g in entrada["gastos"]),
-        "notas": notas_del_reparto(personas, entrada["proporcional"]),
+        "notas": notas_del_reparto(personas, entrada["compartido"]),
     }
 
 
-def notas_del_reparto(personas: list[Persona], proporcional: set[str] = frozenset()) -> list[str]:
+def notas_del_reparto(personas: list[Persona], compartido: set[str] = frozenset()) -> list[str]:
     """Explica en palabras simples las excepciones: cupos y montos máximos."""
     notas = []
 
@@ -70,9 +70,11 @@ def notas_del_reparto(personas: list[Persona], proporcional: set[str] = frozense
             texto += f" Lo que falta ({falta}) lo cubre {cubren[0][0]}."
         elif cubren:
             detalle = unir_lista([f"{nombre} ({formatear_pesos(monto)})" for nombre, monto in cubren])
-            # Si todos se reparten según su parte, se dice: explica por qué los montos difieren.
-            segun = all(p.nombre in proporcional for p in con_tope)
-            texto += f" Lo que falta ({falta}) lo cubren {detalle}" + (", según lo que consumió cada uno." if segun else ".")
+            # Si se reparte según lo compartido, se dice: explica por qué los montos difieren.
+            segun = all(p.nombre in compartido for p in con_tope)
+            con_quien = unir_lista([p.nombre for p in con_tope])
+            texto += f" Lo que falta ({falta}) lo cubren {detalle}" + (
+                f", según los gastos que compartieron con {con_quien}." if segun else ".")
         notas.append(texto)
 
     return notas

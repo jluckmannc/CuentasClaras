@@ -12,7 +12,7 @@ formato anterior):
   "people": [{"name": "Camila", "headcount": 1}, {"name": "Pedro", "headcount": 3}],
   "caps": {"Camila": 5000},
   "covered_by": {"Camila": ["Pedro"]},
-  "cover_split": {"Camila": "proportional"}
+  "cover_split": {"Camila": "shared"}
 }
 
 - headcount: cuántas personas cubre (1 a MAX_HEADCOUNT).
@@ -20,8 +20,8 @@ formato anterior):
 - covered_by (opcional): quiénes cubren lo que no paga cada persona con
   máximo. Si no está, lo cubren todos los demás que tienen gastos.
 - cover_split (opcional): cómo se reparte lo que no paga cada persona con
-  máximo: "equal" (partes iguales, lo predeterminado) o "proportional"
-  (según la parte de cada uno).
+  máximo: "equal" (partes iguales, lo predeterminado) o "shared" (lo de cada
+  gasto lo cubren quienes lo compartieron con esa persona).
 - tip (opcional, en cada gasto): cuánto de expense_amount es propina. Solo se
   usa para mostrarlo en el PDF; el cálculo usa expense_amount.
 """
@@ -140,10 +140,10 @@ def validar_payload(datos) -> dict:
     if cover_split is None:
         cover_split = {}
     if not isinstance(cover_split, dict) or not all(
-        _nombre_valido(nombre) and forma in ("equal", "proportional") for nombre, forma in cover_split.items()
+        _nombre_valido(nombre) and forma in ("equal", "shared") for nombre, forma in cover_split.items()
     ):
         raise PayloadInvalido("La forma de repartir lo que falta no es válida.")
-    proporcional = {nombre for nombre, forma in cover_split.items() if forma == "proportional"}
+    compartido = {nombre for nombre, forma in cover_split.items() if forma == "shared"}
 
     return {"gastos": gastos, "cupos": cupos, "topes": topes, "orden": orden, "cubren": cubren,
-            "proporcional": proporcional}
+            "compartido": compartido}
