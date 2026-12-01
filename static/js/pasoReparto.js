@@ -329,12 +329,12 @@ function renderForma() {
 
 // "Bruno $5.000 · Carla $5.000" (hasta tres; el resto, "y 2 más").
 // Corto aunque cubran muchos: si todos ponen lo mismo (o $1 de diferencia por
-// redondeo), "$4.167 aprox. cada uno"; si no, hasta tres nombres y "y N más".
+// redondeo), "~$4.167 cada uno"; si no, hasta tres nombres y "y N más".
 function resumenAportes(aportes) {
   const montos = aportes.map((a) => a.monto);
   const mayor = Math.max(...montos);
   if (aportes.length > 1 && mayor - Math.min(...montos) <= 1) {
-    return `${formatearPesos(mayor)}${mayor === Math.min(...montos) ? '' : ' aprox.'} cada uno`;
+    return `${mayor === Math.min(...montos) ? '' : '~'}${formatearPesos(mayor)} cada uno`;
   }
   const visibles = aportes.slice(0, 3).map((a) => `${a.nombre} ${formatearPesos(a.monto)}`).join(' · ');
   return aportes.length > 3 ? `${visibles} y ${aportes.length - 3} más` : visibles;

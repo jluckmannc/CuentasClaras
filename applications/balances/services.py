@@ -47,7 +47,7 @@ def calcular(datos) -> dict:
 def resumen_aportes(aportes: list[tuple[str, int]]) -> str:
     """
     Quiénes cubren y cuánto, corto aunque sean muchos:
-    - todos lo mismo (o $1 de diferencia por redondeo): "Bruno y Carla ($4.167 aprox. cada uno)";
+    - todos lo mismo (o $1 de diferencia por redondeo): "Bruno y Carla (~$4.167 cada uno)";
       con más de tres, "5 personas ($2.000 cada uno)";
     - montos distintos: hasta tres con su monto y "y N más".
     """
@@ -55,8 +55,8 @@ def resumen_aportes(aportes: list[tuple[str, int]]) -> str:
     montos = [monto for _, monto in aportes]
     if max(montos) - min(montos) <= 1:
         quienes = unir_lista(nombres) if len(nombres) <= 3 else f"{len(nombres)} personas"
-        aprox = "" if max(montos) == min(montos) else " aprox."
-        return f"{quienes} ({formatear_pesos(max(montos))}{aprox} cada uno)"
+        aprox = "" if max(montos) == min(montos) else "~"
+        return f"{quienes} ({aprox}{formatear_pesos(max(montos))} cada uno)"
     detalle = [f"{nombre} ({formatear_pesos(monto)})" for nombre, monto in aportes]
     if len(detalle) <= 3:
         return unir_lista(detalle)
