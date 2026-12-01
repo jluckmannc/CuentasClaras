@@ -3,7 +3,7 @@
 // e historial del navegador (Atrás/Adelante).
 import { participantsList, gastosList, wizardDemoActive } from './stateManager.js';
 import { preferirMenosMovimiento } from './ui.js';
-import { entrarPaso } from './animaciones.js';
+import { entrarPaso, cancelarModalAbierto } from './animaciones.js';
 
 const TOTAL_PASOS = 4;
 const SECCIONES = {
@@ -66,6 +66,7 @@ export function irAPaso(destino) {
 
 // --- Mostrar un paso ------------------------------------------------------------
 function mostrarPaso(paso, { guardarEnHistorial = true, animar = false } = {}) {
+  cancelarModalAbierto(); // ningún diálogo queda abierto sobre otro paso
   const direccion = paso >= pasoActual ? 1 : -1;
   pasoActual = paso;
 
@@ -205,6 +206,17 @@ function pasoPermitido(solicitado) {
 function alCambiarHistorial(evento) {
   const estado = evento.state;
   if (!estado?.ccWizard) return;
+
+  // Con un diálogo abierto, Atrás (o Adelante) solo lo cierra, como en una app:
+  // se cancela y se vuelve a la entrada del paso actual, sin cambiar de paso.
+  if (cancelarModalAbierto()) {
+    window.history.pushState(
+      { ...estado, ccWizard: true, paso: pasoActual, demo: wizardDemoActive },
+      '',
+      `${window.location.pathname}${window.location.search}#paso${pasoActual}`
+    );
+    return;
+  }
 
   const destino = pasoPermitido(estado.paso);
   if (destino !== estado.paso) {
