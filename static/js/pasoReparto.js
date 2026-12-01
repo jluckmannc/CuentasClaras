@@ -233,12 +233,11 @@ function renderExplicacion() {
     const inicio = sim.monto === 0
       ? `${persona} no pagará nada (le correspondían ${formatearPesos(sim.corresponde)}).`
       : `${persona} pagará ${formatearPesos(sim.monto)} en vez de ${formatearPesos(sim.corresponde)}.`;
-    const quienes = sim.aportes.length === 1
-      ? `los cubre ${sim.aportes[0].nombre}`
-      : `los cubren ${unirLista(sim.aportes.map((a) => `${a.nombre} (${formatearPesos(a.monto)})`))}${
-        edicion.forma === 'compartido' ? `, según los gastos que compartieron con ${persona}` : ''
-      }`;
-    texto = `${inicio} Faltan ${formatearPesos(sim.diferencia)}: ${quienes}.`;
+    // Con dos o más, quién pone cuánto ya se ve en las opciones de "¿Cómo se
+    // reparte?": no se repite (con muchas personas el texto sería interminable).
+    texto = sim.aportes.length === 1
+      ? `${inicio} Faltan ${formatearPesos(sim.diferencia)}: los cubre ${sim.aportes[0].nombre}.`
+      : `${inicio} Faltan ${formatearPesos(sim.diferencia)}.`;
   } else if (sim.estado === 'sin-cubren') {
     texto = 'Elige al menos a una persona que cubra lo que falta.';
     error = true;
@@ -329,7 +328,14 @@ function renderForma() {
 }
 
 // "Bruno $5.000 · Carla $5.000" (hasta tres; el resto, "y 2 más").
+// Corto aunque cubran muchos: si todos ponen lo mismo (o $1 de diferencia por
+// redondeo), "$4.167 aprox. cada uno"; si no, hasta tres nombres y "y N más".
 function resumenAportes(aportes) {
+  const montos = aportes.map((a) => a.monto);
+  const mayor = Math.max(...montos);
+  if (aportes.length > 1 && mayor - Math.min(...montos) <= 1) {
+    return `${formatearPesos(mayor)}${mayor === Math.min(...montos) ? '' : ' aprox.'} cada uno`;
+  }
   const visibles = aportes.slice(0, 3).map((a) => `${a.nombre} ${formatearPesos(a.monto)}`).join(' · ');
   return aportes.length > 3 ? `${visibles} y ${aportes.length - 3} más` : visibles;
 }

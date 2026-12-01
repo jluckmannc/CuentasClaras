@@ -44,6 +44,25 @@ def calcular(datos) -> dict:
     }
 
 
+def resumen_aportes(aportes: list[tuple[str, int]]) -> str:
+    """
+    Quiénes cubren y cuánto, corto aunque sean muchos:
+    - todos lo mismo (o $1 de diferencia por redondeo): "Bruno y Carla ($4.167 aprox. cada uno)";
+      con más de tres, "5 personas ($2.000 cada uno)";
+    - montos distintos: hasta tres con su monto y "y N más".
+    """
+    nombres = [nombre for nombre, _ in aportes]
+    montos = [monto for _, monto in aportes]
+    if max(montos) - min(montos) <= 1:
+        quienes = unir_lista(nombres) if len(nombres) <= 3 else f"{len(nombres)} personas"
+        aprox = "" if max(montos) == min(montos) else " aprox."
+        return f"{quienes} ({formatear_pesos(max(montos))}{aprox} cada uno)"
+    detalle = [f"{nombre} ({formatear_pesos(monto)})" for nombre, monto in aportes]
+    if len(detalle) <= 3:
+        return unir_lista(detalle)
+    return f"{', '.join(detalle[:3])} y {len(detalle) - 3} más"
+
+
 def notas_del_reparto(personas: list[Persona], compartido: set[str] = frozenset()) -> list[str]:
     """Explica en palabras simples las excepciones: cupos y montos máximos."""
     notas = []
@@ -69,11 +88,10 @@ def notas_del_reparto(personas: list[Persona], compartido: set[str] = frozenset(
         if len(cubren) == 1:
             texto += f" Lo que falta ({falta}) lo cubre {cubren[0][0]}."
         elif cubren:
-            detalle = unir_lista([f"{nombre} ({formatear_pesos(monto)})" for nombre, monto in cubren])
             # Si se reparte según lo compartido, se dice: explica por qué los montos difieren.
             segun = all(p.nombre in compartido for p in con_tope)
             con_quien = unir_lista([p.nombre for p in con_tope])
-            texto += f" Lo que falta ({falta}) lo cubren {detalle}" + (
+            texto += f" Lo que falta ({falta}) lo cubren {resumen_aportes(cubren)}" + (
                 f", según los gastos que compartieron con {con_quien}." if segun else ".")
         notas.append(texto)
 

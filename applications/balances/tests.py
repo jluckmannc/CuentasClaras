@@ -295,6 +295,15 @@ class NotasYTransferenciasTests(SimpleTestCase):
             "y Carla ($1.250), según los gastos que compartieron con Andrés.",
         ])
 
+    def test_nota_corta_aunque_cubran_muchos(self):
+        from .services import resumen_aportes
+        self.assertEqual(resumen_aportes([("Bruno", 5000), ("Carla", 5000)]), "Bruno y Carla ($5.000 cada uno)")
+        self.assertEqual(resumen_aportes([("Carlitos", 4167), ("Mirmidones", 4166)]),
+                         "Carlitos y Mirmidones ($4.167 aprox. cada uno)")
+        self.assertEqual(resumen_aportes([(n, 2000) for n in "ABCDE"]), "5 personas ($2.000 cada uno)")
+        self.assertEqual(resumen_aportes([("A", 100), ("B", 200), ("C", 300), ("D", 400), ("E", 500)]),
+                         "A ($100), B ($200), C ($300) y 2 más")
+
     def test_tope_cubierto_por_una_sola_persona(self):
         from .services import procesar_gastos
         datos = procesar_gastos({"expenses": [gasto("Cena", 20000, "Ana", ["Ana", "Luis"])], "caps": {"Luis": 4000}})
