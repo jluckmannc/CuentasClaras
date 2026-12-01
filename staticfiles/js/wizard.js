@@ -40,6 +40,11 @@ export function getPasoActual() {
   return pasoActual;
 }
 
+// Como irAPaso, pero sin entrar a un paso que no tiene los datos que necesita.
+export function irAPasoPermitido(destino) {
+  irAPaso(pasoPermitido(destino));
+}
+
 export function irAPaso(destino) {
   if (navegando || destino === pasoActual) return;
   navegando = true;

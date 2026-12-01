@@ -243,6 +243,15 @@ if (wizardDemoActive) {
   seedWizardDemoData();
 }
 
+// Copia del estado para guardarlo (ver guardado.js).
+export function copiaDatos() {
+  return {
+    participantes: participantsList.map((p) => ({ ...p })),
+    gastos: gastosList.map((g) => ({ ...g, participants: [...g.participants] })),
+    topes: { ...topesReparto }
+  };
+}
+
 // Reemplaza el estado por datos guardados (ver guardado.js).
 export function cargarDatos({ participantes = [], gastos = [], topes = {} }) {
   participantsList.splice(0, participantsList.length, ...participantes.map((p) => ({ cupos: 1, ...p })));
@@ -251,9 +260,9 @@ export function cargarDatos({ participantes = [], gastos = [], topes = {} }) {
   Object.assign(topesReparto, topes);
 }
 
-// Si se recarga el Resultado de una sesión real, se recupera lo último guardado
-// en este dispositivo (así no se pierden las transferencias marcadas).
-if (isReloadOfRealSession && wizardHistoryState?.paso === 4 && window.location.hash === '#paso4') {
+// Si se recarga en medio de una sesión real (en cualquier paso), se recupera lo
+// guardado en este dispositivo: personas, gastos, máximos y marcas de transferencias.
+if (isReloadOfRealSession) {
   const guardado = leerGuardado(false);
   if (guardado) cargarDatos(guardado.datos);
 }

@@ -56,12 +56,12 @@ export function initPasoParticipantes({ alContinuar, alRetomar }) {
     const guardado = leerGuardado();
     if (!guardado) return;
     cargarDatos(guardado.datos);
-    el.retomar.classList.add('hidden');
-    alRetomar();
+    render();
+    alRetomar(guardado.paso || 1);
   });
   el.retomarDescartar.addEventListener('click', async () => {
     const ok = await confirmar({
-      titulo: '¿Descartar el resumen guardado?',
+      titulo: '¿Descartar lo guardado?',
       mensaje: 'Se borrarán las personas, los gastos y las transferencias marcadas que quedaron guardadas en este dispositivo.',
       textoConfirmar: 'Descartar',
       peligro: true
@@ -188,17 +188,27 @@ function renderAnimado() {
   else if (!editorVisible && !el.cuposEditor.classList.contains('hidden')) aparecer(el.cuposEditor);
 }
 
-// Aviso "Tu último resumen": solo con el paso 1 vacío y fuera de las pruebas.
+// "hoy", "ayer" o "28 nov".
+function cuando(marca) {
+  const fecha = new Date(marca);
+  const dia = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const dias = Math.round((dia(new Date()) - dia(fecha)) / 86400000);
+  if (dias === 0) return 'hoy';
+  if (dias === 1) return 'ayer';
+  return fecha.toLocaleDateString('es-CL', { day: 'numeric', month: 'short' });
+}
+
+// Aviso "Tu última cuenta" (con botón Continuar): solo con el paso 1 vacío y fuera de las pruebas.
 function actualizarRetomar() {
   const guardado = !wizardDemoActive && participantsList.length === 0 ? leerGuardado() : null;
   el.retomar.classList.toggle('hidden', !guardado);
   if (!guardado) return;
-  const fecha = new Date(guardado.guardado).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' });
-  const personas = guardado.datos.participantes.length;
-  // Espacios que no se cortan: "30 nov" no queda partido en dos líneas.
-  const sinCorte = (texto) => texto.replace(/ /g, ' ');
-  el.retomarDetalle.textContent =
-    [plural(personas, 'persona'), formatearPesos(guardado.total), fecha].map(sinCorte).join(' · ');
+  const { participantes, gastos } = guardado.datos;
+  const partes = [plural(participantes.length, 'persona')];
+  if (gastos.length) partes.push(plural(gastos.length, 'gasto'), formatearPesos(guardado.total));
+  partes.push(cuando(guardado.actualizado));
+  // Espacios que no se cortan: "28 nov" no queda partido en dos líneas.
+  el.retomarDetalle.textContent = partes.map((texto) => texto.replace(/ /g, ' ')).join(' · ');
 }
 
 function render() {
