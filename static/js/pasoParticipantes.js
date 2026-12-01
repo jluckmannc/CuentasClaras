@@ -4,7 +4,8 @@ import { participantsList, gastosList, topesReparto, cubrenReparto, formaCubrir,
 import { normalizarNombre, claveNombre, plural, formatearPesos, unirLista } from './format.js';
 import { leerGuardado, borrarGuardado } from './guardado.js';
 import { h, icono, marcarCampo, mostrarMensaje, confirmar, mostrarAviso, enfocarCampo } from './ui.js';
-import { cuposDe } from './calculos.js';
+import { cuposDe, calcularReparto } from './calculos.js';
+import { gastoEnEdicion } from './pasoGastos.js';
 import { transicionar, transicionarLista, aparecer, desvanecer } from './animaciones.js';
 
 const MIN_PARTICIPANTES = 2;
@@ -140,7 +141,37 @@ function efectosDeQuitar(nombre) {
   const cubria = Object.entries(cubrenReparto)
     .filter(([otro, quienes]) => otro !== nombre && topesReparto[otro] !== undefined && quienes.includes(nombre))
     .map(([otro, quienes]) => ({ otro, quedan: quienes.filter((q) => q !== nombre) }));
-  return { pagados, soloSuyos, recalculados, transferencias, tieneMaximo, cubria };
+  const editado = gastoEnEdicion();
+  const borraEditado = Boolean(editado && (pagados.includes(editado) || soloSuyos.includes(editado)));
+  return { pagados, soloSuyos, recalculados, transferencias, tieneMaximo, cubria, editado: borraEditado ? editado : null,
+    bloquea: motivoSinPersona(nombre) };
+}
+
+// Si sin esta persona algún máximo queda sin nadie que lo cubra, el motivo (el
+// Resultado quedaría bloqueado hasta cambiar ese máximo); si no, ''. Simula lo
+// mismo que hacen quitarParticipante y el paso 3 (limpiarTopesHuerfanos).
+function motivoSinPersona(nombre) {
+  const participantes = participantsList.filter((p) => p.nombre !== nombre);
+  const gastos = gastosList
+    .filter((g) => g.payer !== nombre)
+    .map((g) => ({ ...g, participants: g.participants.filter((p) => p !== nombre) }))
+    .filter((g) => g.participants.length);
+  if (!gastos.length || !Object.keys(topesReparto).some((n) => n !== nombre)) return '';
+
+  const sinTopes = calcularReparto({ participantes, gastos });
+  const conGastos = new Set(sinTopes.personas.filter((p) => p.base > 0).map((p) => p.nombre));
+  const topes = {};
+  const cubren = {};
+  const forma = {};
+  Object.entries(topesReparto).forEach(([otro, monto]) => {
+    if (otro === nombre || !conGastos.has(otro)) return;
+    topes[otro] = monto;
+    const quedan = (cubrenReparto[otro] || []).filter((q) => q !== nombre && conGastos.has(q));
+    if (quedan.length) cubren[otro] = quedan;
+    if (formaCubrir[otro]) forma[otro] = formaCubrir[otro];
+  });
+  const reparto = calcularReparto({ participantes, gastos, topes, cubren, forma });
+  return reparto.valido ? '' : reparto.motivo;
 }
 
 function mensajeAlQuitar(nombre, e) {
@@ -161,12 +192,19 @@ function mensajeAlQuitar(nombre, e) {
   if (e.tieneMaximo) partes.push('se quitará su máximo');
 
   const frases = partes.length ? [`Si quitas a ${nombre}, ${unirLista(partes)}.`] : [];
-  e.cubria.forEach(({ otro, quedan }) => {
-    frases.push(quedan.length
-      ? `Lo que no paga ${otro} con su máximo lo ${quedan.length === 1 ? 'cubrirá solo' : 'cubrirán'} ${unirLista(quedan)}.`
-      : `Lo que no paga ${otro} con su máximo lo cubría solo ${nombre}: ahora lo cubrirán todos los demás.`);
-  });
-  if (e.cubria.length) frases.push('Puedes cambiarlo en Reparto.');
+  if (e.editado) frases.push(`Se descarta lo que estabas editando en "${e.editado.expense_name}".`);
+  if (e.bloquea) {
+    // Ya no hay quién cubra un máximo: eso es lo importante (y lo que bloquea el Resultado).
+    const motivo = `${e.bloquea.charAt(0).toLowerCase()}${e.bloquea.slice(1)}`;
+    frases.push(`Después, ${motivo} Tendrás que cambiar ese máximo en Reparto para ver el resultado.`);
+  } else {
+    e.cubria.forEach(({ otro, quedan }) => {
+      frases.push(quedan.length
+        ? `Lo que no paga ${otro} con su máximo lo ${quedan.length === 1 ? 'cubrirá solo' : 'cubrirán'} ${unirLista(quedan)}.`
+        : `Lo que no paga ${otro} con su máximo lo cubría solo ${nombre}: ahora lo cubrirán todos los demás.`);
+    });
+    if (e.cubria.length) frases.push('Puedes cambiarlo en Reparto.');
+  }
   return frases.join(' ');
 }
 

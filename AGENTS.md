@@ -309,7 +309,7 @@ Contiene datos de prueba cuando la URL entra directo a `#paso2`, `#paso3` o `#pa
 
 ### `wizard.js`
 
-Navegación entre pasos, indicador de pasos, URL `#pasoN` e historial del navegador (Atrás/Adelante). Impide entrar a un paso sin los datos que necesita. La barra de pasos lleva a los pasos anteriores y, hacia adelante, a los ya visitados, pasando por los mismos avisos de Continuar de cada paso (`antesDeAvanzar`: nombre escrito sin agregar, gasto sin agregar, máximo sin guardar). Con un diálogo abierto, Atrás lo cierra sin cambiar de paso, y ningún diálogo queda abierto al cambiar de paso.
+Navegación entre pasos, indicador de pasos, URL `#pasoN` e historial del navegador (Atrás/Adelante). Impide entrar a un paso sin los datos que necesita. La barra de pasos lleva a los pasos anteriores y, hacia adelante, a los ya visitados. Al avanzar con la barra o con Adelante del navegador se pasa por los mismos avisos de Continuar de cada paso (`antesDeAvanzar`: nombre escrito sin agregar, gasto sin agregar, máximo sin guardar). Con un diálogo abierto, Atrás lo cierra sin cambiar de paso, y ningún diálogo queda abierto al cambiar de paso.
 
 ### `pasoParticipantes.js`, `pasoGastos.js`, `pasoReparto.js`
 

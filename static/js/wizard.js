@@ -254,6 +254,18 @@ function alCambiarHistorial(evento) {
     return;
   }
 
+  // Adelante pasa por los mismos avisos que Continuar (gasto sin agregar, máximo
+  // sin guardar…). Si se elige quedarse, se vuelve a la entrada del paso actual.
+  const desde = pasoActual;
+  const revisar = estado.paso > desde ? antesDeAvanzar[desde] : null;
+  Promise.resolve(revisar ? revisar() : true).then((ok) => {
+    if (pasoActual !== desde) return;
+    if (ok) irDesdeHistorial(estado);
+    else if (window.history.state?.paso === estado.paso) window.history.back();
+  });
+}
+
+function irDesdeHistorial(estado) {
   const destino = pasoPermitido(estado.paso);
   if (destino !== estado.paso) {
     window.history.replaceState(
