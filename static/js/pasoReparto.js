@@ -1,21 +1,23 @@
 // pasoReparto.js
 // Paso 3: cuánto le toca a cada persona y, si alguien no puede pagar todo,
-// cuánto puede pagar como máximo. La diferencia la cubre el resto del grupo.
+// cuánto puede pagar como máximo. Lo que falta lo cubren los demás en partes
+// iguales, o solo quienes se elijan.
 //
 // El máximo se ajusta dentro de la fila de la persona (tocando su nombre), y
 // mientras se escribe el monto, la lista muestra en vivo cómo queda el reparto.
 // En el código se le sigue llamando "tope" (topesReparto en stateManager.js).
-import { participantsList, gastosList, topesReparto } from './stateManager.js';
+import { participantsList, gastosList, topesReparto, cubrenReparto } from './stateManager.js';
 import { formatearPesos, formatearDigitos, enlazarCampoMonto, montoDesdeTexto, marcarProblemaMonto, plural, unirLista } from './format.js';
-import { h, icono, mostrarMensaje, mostrarAviso, enfocarCampo, barraFlotante } from './ui.js';
+import { h, icono, chip, mostrarMensaje, mostrarAviso, enfocarCampo, barraFlotante } from './ui.js';
 import { calcularReparto } from './calculos.js';
 import { transicionarLista, girarFlecha, preferirMenosMovimiento } from './animaciones.js';
 
 let el = {};
 let revisarBarra = () => {};
 const filasAbiertas = new Set();
-// Persona cuyo máximo se está editando ('' si ninguna).
-const edicion = { persona: '' };
+// Persona cuyo máximo se está editando ('' si ninguna) y quiénes cubren lo que
+// le falta mientras se edita (null = todos los demás, que es lo predeterminado).
+const edicion = { persona: '', cubren: null };
 
 // Igual que render(), pero animado: filas que se abren/cierran y el editor que
 // aparece se estiran suave, y lo de abajo los sigue.
@@ -34,6 +36,8 @@ export function initPasoReparto({ alContinuar, alVolver }) {
     campo: document.getElementById('r-tope-campo'),
     input: document.getElementById('r-tope-input'),
     explicacion: document.getElementById('r-tope-explicacion'),
+    cubrenBloque: document.getElementById('r-cubren-bloque'),
+    cubren: document.getElementById('r-cubren'),
     cancelar: document.getElementById('r-tope-cancelar'),
     guardar: document.getElementById('r-tope-guardar'),
     total: document.getElementById('r-total'),
@@ -82,17 +86,37 @@ export function repartoEsValido() {
 }
 
 // --- Datos ----------------------------------------------------------------------
-function repartoActual(topes = topesReparto) {
-  return calcularReparto({ participantes: participantsList, gastos: gastosList, topes });
+function repartoActual(topes = topesReparto, cubren = cubrenReparto) {
+  return calcularReparto({ participantes: participantsList, gastos: gastosList, topes, cubren });
 }
 
-// Quita topes de personas que ya no están o que no participan en ningún gasto.
+// Quienes pueden cubrir lo que no paga `nombre`: los demás que tienen gastos.
+function candidatosParaCubrir(nombre) {
+  return repartoActual({}, {}).personas.filter((p) => p.nombre !== nombre && p.base > 0).map((p) => p.nombre);
+}
+
+// Quita topes de personas que ya no están o que no participan en ningún gasto,
+// y de cada elección de quiénes cubren, a quienes ya no pueden cubrir.
 function limpiarTopesHuerfanos() {
-  const { personas } = repartoActual({});
+  const { personas } = repartoActual({}, {});
   Object.keys(topesReparto).forEach((nombre) => {
     const persona = personas.find((p) => p.nombre === nombre);
     if (!persona || persona.base === 0) delete topesReparto[nombre];
   });
+  Object.keys(cubrenReparto).forEach((nombre) => {
+    const candidatos = new Set(candidatosParaCubrir(nombre));
+    const quedan = cubrenReparto[nombre].filter((quien) => candidatos.has(quien));
+    if (!(nombre in topesReparto) || !quedan.length || quedan.length === candidatos.size) delete cubrenReparto[nombre];
+    else cubrenReparto[nombre] = quedan;
+  });
+}
+
+// Elección de quiénes cubren para la simulación: la que se está editando.
+function cubrenConEdicion() {
+  const cubren = { ...cubrenReparto };
+  delete cubren[edicion.persona];
+  if (edicion.cubren) cubren[edicion.persona] = [...edicion.cubren];
+  return cubren;
 }
 
 function filaDe(nombre) {
@@ -102,6 +126,7 @@ function filaDe(nombre) {
 // --- Editor del máximo (dentro de la fila) -----------------------------------------
 function abrirEditor(nombre) {
   edicion.persona = nombre;
+  edicion.cubren = cubrenReparto[nombre] ? new Set(cubrenReparto[nombre]) : null;
   filasAbiertas.add(nombre);
   const tope = topesReparto[nombre];
   el.input.value = tope !== undefined ? formatearDigitos(String(tope)) : '';
@@ -117,6 +142,7 @@ function abrirEditor(nombre) {
 function cerrarEditor() {
   const nombre = edicion.persona;
   edicion.persona = '';
+  edicion.cubren = null;
   el.input.value = '';
   marcarProblemaMonto(el.input);
   renderAnimado();
@@ -129,7 +155,8 @@ function simulacion() {
   if (!persona) return { estado: 'sin-persona' };
 
   // Lo que le tocaría a cada uno si esta persona NO tuviera máximo.
-  const sinMaximo = repartoActual({ ...topesReparto, [persona]: undefined });
+  const cubren = cubrenConEdicion();
+  const sinMaximo = repartoActual({ ...topesReparto, [persona]: undefined }, cubren);
   const montosSinMaximo = new Map(sinMaximo.personas.map((p) => [p.nombre, p.monto]));
   const corresponde = montosSinMaximo.get(persona);
   if (corresponde === undefined) return { estado: 'sin-persona' };
@@ -138,14 +165,17 @@ function simulacion() {
   if (monto === null) return { estado: 'sin-monto', corresponde };
   if (monto >= corresponde) return { estado: 'sin-efecto', corresponde, monto };
 
+  if (edicion.cubren && !edicion.cubren.size) return { estado: 'sin-cubren', corresponde, monto };
+
   const topes = { ...topesReparto, [persona]: monto };
-  const conMaximo = repartoActual(topes);
+  const conMaximo = repartoActual(topes, cubren);
   if (!conMaximo.valido) return { estado: 'invalido', corresponde, monto, motivo: conMaximo.motivo };
 
-  const cubren = conMaximo.personas.filter(
-    (p) => p.nombre !== persona && p.monto > (montosSinMaximo.get(p.nombre) ?? 0)
-  ).length;
-  return { estado: 'ok', corresponde, monto, diferencia: corresponde - monto, cubren, topes };
+  // Cuánto pone cada uno de los que cubren (con montos, para que se pueda comprobar).
+  const aportes = conMaximo.personas
+    .filter((p) => p.nombre !== persona && p.monto > (montosSinMaximo.get(p.nombre) ?? 0))
+    .map((p) => ({ nombre: p.nombre, monto: p.monto - (montosSinMaximo.get(p.nombre) ?? 0) }));
+  return { estado: 'ok', corresponde, monto, diferencia: corresponde - monto, aportes, topes, cubren };
 }
 
 function minuscula(texto) {
@@ -170,7 +200,13 @@ function renderExplicacion() {
     const inicio = sim.monto === 0
       ? `${persona} no pagará nada (le correspondían ${formatearPesos(sim.corresponde)}).`
       : `${persona} pagará ${formatearPesos(sim.monto)} en vez de ${formatearPesos(sim.corresponde)}.`;
-    texto = `${inicio} Los ${formatearPesos(sim.diferencia)} que faltan los cubren ${sim.cubren === 1 ? 'otra persona' : `las otras ${sim.cubren} personas`}.`;
+    const quienes = sim.aportes.length === 1
+      ? `los cubre ${sim.aportes[0].nombre}`
+      : `los cubren ${unirLista(sim.aportes.map((a) => `${a.nombre} (${formatearPesos(a.monto)})`))}`;
+    texto = `${inicio} Faltan ${formatearPesos(sim.diferencia)}: ${quienes}.`;
+  } else if (sim.estado === 'sin-cubren') {
+    texto = 'Elige al menos a una persona que cubra lo que falta.';
+    error = true;
   }
 
   el.explicacion.textContent = texto;
@@ -185,7 +221,10 @@ function guardarMaximo() {
   if (sim.estado !== 'ok') return;
   const persona = edicion.persona;
   topesReparto[persona] = sim.monto;
+  if (edicion.cubren) cubrenReparto[persona] = candidatosParaCubrir(persona).filter((n) => edicion.cubren.has(n));
+  else delete cubrenReparto[persona];
   edicion.persona = '';
+  edicion.cubren = null;
   el.input.value = '';
   marcarProblemaMonto(el.input);
   renderAnimado();
@@ -195,9 +234,39 @@ function guardarMaximo() {
 
 function quitarMaximo(nombre) {
   delete topesReparto[nombre];
+  delete cubrenReparto[nombre];
   if (edicion.persona === nombre) edicion.persona = '';
   renderAnimado();
-  mostrarAviso(`${nombre} vuelve a pagar su parte completa`);
+  mostrarAviso(`Listo, ${nombre} ya no tiene máximo`);
+}
+
+// --- Quiénes cubren lo que falta ---------------------------------------------------
+// Todos marcados al principio. Con una sola persona posible no hay nada que elegir.
+function renderCubren() {
+  const candidatos = candidatosParaCubrir(edicion.persona);
+  el.cubrenBloque.classList.toggle('hidden', candidatos.length < 2);
+  el.cubren.replaceChildren(
+    ...candidatos.map((nombre) =>
+      chip({
+        texto: nombre,
+        seleccionado: !edicion.cubren || edicion.cubren.has(nombre),
+        alTocar: () => alternarCubre(nombre, candidatos)
+      })
+    )
+  );
+}
+
+function alternarCubre(nombre, candidatos) {
+  const elegidos = edicion.cubren ? new Set(edicion.cubren) : new Set(candidatos);
+  if (elegidos.has(nombre)) elegidos.delete(nombre);
+  else elegidos.add(nombre);
+  // Todos marcados = lo predeterminado (así, si se suma alguien al grupo, también cubre).
+  edicion.cubren = elegidos.size === candidatos.length ? null : elegidos;
+  el.cubren.querySelectorAll('.cc-chip').forEach((boton) => {
+    boton.setAttribute('aria-pressed', String(!edicion.cubren || edicion.cubren.has(boton.dataset.nombre)));
+  });
+  renderExplicacion();
+  actualizarMontos();
 }
 
 // --- Montos de cada fila (también para la vista previa en vivo) ---------------------
@@ -218,7 +287,8 @@ function cambioDe(persona, topes) {
 function actualizarMontos() {
   const sim = simulacion();
   const topes = sim.estado === 'ok' ? sim.topes : topesReparto;
-  repartoActual(topes).personas.forEach((persona) => {
+  const cubren = sim.estado === 'ok' ? sim.cubren : cubrenReparto;
+  repartoActual(topes, cubren).personas.forEach((persona) => {
     const fila = filaDe(persona.nombre);
     if (!fila) return;
     const monto = fila.querySelector('[data-rol="monto"]');
@@ -264,6 +334,7 @@ function render() {
     el.etiqueta.textContent = `¿Cuánto puede pagar ${edicion.persona} como máximo?`;
     contenedorEditor.append(el.editor);
     el.editor.classList.remove('hidden');
+    renderCubren();
     renderExplicacion();
     actualizarMontos();
   }
@@ -384,7 +455,7 @@ function detallePersona(persona, idDetalle, tieneMaximo, conMaximo) {
           onClick: () => abrirEditor(persona.nombre)
         }, tieneMaximo ? 'Cambiar máximo' : 'Puede pagar como máximo…'),
         tieneMaximo
-          ? h('button', { type: 'button', class: 'cc-boton-chico', onClick: () => quitarMaximo(persona.nombre) }, 'Que pague su parte completa')
+          ? h('button', { type: 'button', class: 'cc-boton-chico', onClick: () => quitarMaximo(persona.nombre) }, 'Quitar máximo')
           : null
       )
   );
