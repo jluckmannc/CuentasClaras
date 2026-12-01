@@ -2,7 +2,7 @@
 // Paso 4: quién le paga a quién, agrupado por quien tiene que pagar.
 // Cada transferencia se puede marcar como hecha (queda guardado en este
 // dispositivo) y el resumen se comparte como PDF, imagen o texto.
-import { participantsList, gastosList, topesReparto, cubrenReparto, wizardDemoActive, copiaDatos } from './stateManager.js';
+import { participantsList, gastosList, topesReparto, cubrenReparto, formaCubrir, wizardDemoActive, copiaDatos } from './stateManager.js';
 import { totalDe, cuposDe, propinaDe } from './calculos.js';
 import { formatearPesos } from './format.js';
 import { h, icono, mostrarAviso, confirmar, barraFlotante } from './ui.js';
@@ -27,7 +27,8 @@ const estado = {
 // - expenses: el monto va con la propina ya sumada; `tip` dice cuánto es propina (solo para el PDF);
 // - people: cuántas personas cubre cada uno (en el orden del grupo);
 // - caps: "paga como máximo" del paso 3;
-// - covered_by: quiénes cubren lo que no paga cada persona con máximo (solo si se eligió).
+// - covered_by: quiénes cubren lo que no paga cada persona con máximo (solo si se eligió);
+// - cover_split: "proportional" si eso se reparte según la parte de cada uno (si no, partes iguales).
 export function construirPayload() {
   const caps = Object.fromEntries(
     Object.entries(topesReparto).filter(([, monto]) => monto !== null && monto !== undefined)
@@ -39,7 +40,10 @@ export function construirPayload() {
     expenses: gastosList.map((gasto) => ({ ...gasto, expense_amount: totalDe(gasto), tip: propinaDe(gasto) })),
     people: participantsList.map((p) => ({ name: p.nombre, headcount: cuposDe(p) })),
     caps,
-    covered_by: coveredBy
+    covered_by: coveredBy,
+    cover_split: Object.fromEntries(
+      Object.keys(formaCubrir).filter((nombre) => nombre in caps).map((nombre) => [nombre, 'proportional'])
+    )
   };
 }
 

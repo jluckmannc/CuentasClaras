@@ -7,12 +7,15 @@
 // topesReparto: { [nombre]: montoMaximo }  (paso 3, "paga como máximo")
 // cubrenReparto: { [nombre con máximo]: [quienes cubren lo que le falta] }. Solo
 //   se guarda si se eligió a algunos; si no está, lo cubren todos los demás.
+// formaCubrir: { [nombre con máximo]: 'proporcional' } si lo que falta se reparte
+//   según la parte de cada uno; si no está, en partes iguales.
 import { leerGuardado } from './guardado.js';
 
 export const participantsList = [];
 export const gastosList = [];
 export const topesReparto = {};
 export const cubrenReparto = {};
+export const formaCubrir = {};
 
 const DEEP_WIZARD_STEPS = ['#paso2', '#paso3', '#paso4'];
 
@@ -252,12 +255,13 @@ export function copiaDatos() {
     participantes: participantsList.map((p) => ({ ...p })),
     gastos: gastosList.map((g) => ({ ...g, participants: [...g.participants] })),
     topes: { ...topesReparto },
-    cubren: Object.fromEntries(Object.entries(cubrenReparto).map(([nombre, quienes]) => [nombre, [...quienes]]))
+    cubren: Object.fromEntries(Object.entries(cubrenReparto).map(([nombre, quienes]) => [nombre, [...quienes]])),
+    forma: { ...formaCubrir }
   };
 }
 
 // Reemplaza el estado por datos guardados (ver guardado.js).
-export function cargarDatos({ participantes = [], gastos = [], topes = {}, cubren = {} }) {
+export function cargarDatos({ participantes = [], gastos = [], topes = {}, cubren = {}, forma = {} }) {
   participantsList.splice(0, participantsList.length, ...participantes.map((p) => ({ cupos: 1, ...p })));
   gastosList.splice(0, gastosList.length, ...gastos.map((g) => ({ ...g, participants: [...g.participants] })));
   Object.keys(topesReparto).forEach((nombre) => delete topesReparto[nombre]);
@@ -265,6 +269,10 @@ export function cargarDatos({ participantes = [], gastos = [], topes = {}, cubre
   Object.keys(cubrenReparto).forEach((nombre) => delete cubrenReparto[nombre]);
   Object.entries(cubren || {}).forEach(([nombre, quienes]) => {
     if (Array.isArray(quienes) && quienes.length) cubrenReparto[nombre] = [...quienes];
+  });
+  Object.keys(formaCubrir).forEach((nombre) => delete formaCubrir[nombre]);
+  Object.entries(forma || {}).forEach(([nombre, valor]) => {
+    if (valor === 'proporcional') formaCubrir[nombre] = valor;
   });
 }
 

@@ -149,7 +149,7 @@ Cada gasto tiene la forma:
 
 ### Paso 3 — Reparto
 
-Muestra cuánto le toca a cada persona (con el detalle por gasto) antes del resultado final, y permite una excepción: "paga como máximo $X" (tope). Lo que falta lo cubren los demás en partes iguales (contando cupos), o solo quienes se elijan en el editor ("¿Quiénes cubren lo que falta?"). La explicación muestra la cuenta con montos ("Faltan $10.000: los cubren Bruno ($5.000) y Carla ($5.000)"), para que cualquiera pueda comprobarla.
+Muestra cuánto le toca a cada persona (con el detalle por gasto) antes del resultado final, y permite una excepción: "paga como máximo $X" (tope). Lo que falta lo cubren los demás, o solo quienes se elijan en el editor ("¿Quiénes cubren lo que falta?"), y se elige "¿Cómo se reparte?": **Por igual** (partes iguales contando cupos, lo predeterminado) o **Según su parte** (a quien le toca más, pone más). La explicación muestra la cuenta con montos ("Faltan $10.000: los cubren Bruno ($5.000) y Carla ($5.000)"), para que cualquiera pueda comprobarla.
 
 En el paso 1 se puede indicar que alguien "paga por más personas" (`cupos`, por ejemplo un papá que paga por su familia): cuenta como esa cantidad de personas en cada gasto donde participa.
 
@@ -181,7 +181,7 @@ El cálculo está en `applications/balances/calculators.py` (funciones puras, si
 Reglas:
 
 1. Cada gasto (con la propina ya sumada) se divide entre quienes participaron, contando los `cupos` de cada uno.
-2. Topes: quien tiene tope paga como máximo ese monto. Lo que le falta lo cubren, en partes iguales por persona (contando cupos), quienes se eligieron (`covered_by`); si no se eligió a nadie, todos los demás que tienen gastos. Si al cubrir alguien supera su propio tope, queda en su tope y su exceso lo cubren sus propios cubridores; se repite en el orden del grupo hasta que nadie supere su tope. Si no queda nadie para cubrir, el backend responde 400. (Antes se repartía en proporción a lo que le tocaba a cada uno; se cambió porque nadie podía comprobarlo de cabeza.)
+2. Topes: quien tiene tope paga como máximo ese monto. Lo que le falta lo cubren quienes se eligieron (`covered_by`; si no se eligió a nadie, todos los demás que tienen gastos), en partes iguales por persona contando cupos o, si `cover_split` dice `"proportional"`, según la parte exacta de cada uno. Si al cubrir alguien supera su propio tope, queda en su tope y su exceso lo cubren sus propios cubridores; se repite en el orden del grupo hasta que nadie supere su tope. Si no queda nadie para cubrir, el backend responde 400. (Por igual es lo predeterminado porque se comprueba de cabeza; según su parte sigue disponible porque es justo cuando unos gastaron más que otros.)
 3. Todo es en pesos enteros con aritmética exacta. Lo que le toca a cada uno se suma como fracción exacta en todos los gastos y se redondea una sola vez al final, con el método del resto mayor (empate: el que aparece primero). Nadie queda a $1 o más del monto exacto y las sumas cuadran sin diferencias. El detalle por gasto del paso 3 se redondea gasto a gasto; si difiere del total, se muestra una línea "Ajuste por redondeo".
 4. Balance = pagado − cuota.
 5. Transferencias: primero se emparejan deudas y créditos del mismo monto; luego se cruza siempre la deuda más grande con el crédito más grande.
@@ -297,6 +297,7 @@ Estado compartido en memoria:
 - `gastosList`: misma forma del contrato JSON (`expense_name`, `expense_amount`, `payer`, `participants`, más `tip_enabled`, `tip_percentage` y `tip_amount`). La propina es un porcentaje (5, 10, 15 o 20; 10 por defecto) o un monto fijo en pesos: si `tip_amount` tiene un número, manda ese monto; si es `null`, se usa `tip_percentage`. Al backend se envía `expense_amount` con la propina ya sumada.
 - `topesReparto`: `{ nombre: montoMaximo }` (paso 3, "paga como máximo").
 - `cubrenReparto`: `{ nombre: [quienes cubren] }`, solo si se eligió a algunos; si no está, cubren todos los demás.
+- `formaCubrir`: `{ nombre: 'proporcional' }` si lo que falta se reparte según la parte de cada uno; si no está, por igual.
 
 Contiene datos de prueba cuando la URL entra directo a `#paso2`, `#paso3` o `#paso4` (escenario elegible con `?demo=`). Una recarga en medio de una sesión real no carga datos de prueba.
 
@@ -367,7 +368,8 @@ El frontend envía al backend un payload con esta forma (`people` y `caps` son o
 - `expense_amount`: entero en pesos, con la propina ya sumada.
 - `people`: el orden del grupo y cuántas personas cubre cada uno (`headcount`, 1 a 50).
 - `caps`: monto máximo que paga esa persona (entero ≥ 0).
-- `covered_by` (opcional): `{"Rocío": ["Camila"]}`, quiénes cubren lo que no paga cada persona con máximo, en partes iguales. Sin él, cubren todos los demás que tienen gastos.
+- `covered_by` (opcional): `{"Rocío": ["Camila"]}`, quiénes cubren lo que no paga cada persona con máximo. Sin él, cubren todos los demás que tienen gastos.
+- `cover_split` (opcional): `{"Rocío": "proportional"}` para repartir según la parte de cada uno; sin él (o con `"equal"`), por igual.
 - `tip` (opcional, en cada gasto): cuánto de `expense_amount` es propina. Solo se usa para mostrarlo en el PDF.
 
 El backend responde (ejemplo real para el payload anterior: $6.600 por persona; Esteban cubre 3 y Rocío paga como máximo $5.000, así que sus $1.600 restantes se reparten en partes iguales por persona: Camila 1 parte y Esteban 3):

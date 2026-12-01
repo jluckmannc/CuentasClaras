@@ -1,6 +1,6 @@
 // pasoParticipantes.js
 // Paso 1: quiénes participaron y, opcionalmente, por cuántas personas paga cada uno.
-import { participantsList, gastosList, topesReparto, cubrenReparto, wizardDemoActive, cargarDatos } from './stateManager.js';
+import { participantsList, gastosList, topesReparto, cubrenReparto, formaCubrir, wizardDemoActive, cargarDatos } from './stateManager.js';
 import { normalizarNombre, claveNombre, plural, formatearPesos } from './format.js';
 import { leerGuardado, borrarGuardado } from './guardado.js';
 import { h, icono, marcarCampo, mostrarMensaje, confirmar, mostrarAviso, enfocarCampo } from './ui.js';
@@ -147,6 +147,7 @@ async function quitarParticipante(nombre) {
   }
   delete topesReparto[nombre];
   delete cubrenReparto[nombre];
+  delete formaCubrir[nombre];
   Object.keys(cubrenReparto).forEach((otro) => {
     cubrenReparto[otro] = cubrenReparto[otro].filter((quien) => quien !== nombre);
     if (!cubrenReparto[otro].length) delete cubrenReparto[otro];
