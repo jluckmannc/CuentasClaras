@@ -2,13 +2,14 @@
 // Paso 4: quién le paga a quién, agrupado por quien tiene que pagar.
 // Cada transferencia se puede marcar como hecha (queda guardado en este
 // dispositivo) y el resumen se comparte como PDF, imagen o texto.
-import { participantsList, gastosList, topesReparto, wizardDemoActive } from './stateManager.js';
+import { participantsList, gastosList, topesReparto, wizardDemoActive, copiaDatos } from './stateManager.js';
 import { totalDe, cuposDe, propinaDe } from './calculos.js';
 import { formatearPesos } from './format.js';
 import { h, icono, mostrarAviso, confirmar, barraFlotante } from './ui.js';
 import { pedirResultado, pedirPdf } from './apiService.js';
 import { guardarResultado, marcarHecha, borrarGuardado, claveTransferencia } from './guardado.js';
 import { crearImagen } from './imagenResultado.js';
+import { detenerAutoguardado } from './autoguardado.js';
 import { transicionar, entrarEnCascada, latir } from './animaciones.js';
 
 let el = {};
@@ -34,14 +35,6 @@ export function construirPayload() {
     expenses: gastosList.map((gasto) => ({ ...gasto, expense_amount: totalDe(gasto), tip: propinaDe(gasto) })),
     people: participantsList.map((p) => ({ name: p.nombre, headcount: cuposDe(p) })),
     caps
-  };
-}
-
-function datosActuales() {
-  return {
-    participantes: participantsList.map((p) => ({ ...p })),
-    gastos: gastosList.map((g) => ({ ...g, participants: [...g.participants] })),
-    topes: { ...topesReparto }
   };
 }
 
@@ -406,6 +399,7 @@ export function initPasoResultado({ alVolver }) {
       peligro: true
     });
     if (!ok) return;
+    detenerAutoguardado();
     borrarGuardado(wizardDemoActive);
     window.location.href = '/organizar-gastos/';
   });
@@ -431,7 +425,7 @@ export async function mostrarPasoResultado() {
   estado.resultado = resultado;
   estado.hechas = guardarResultado({
     demo: wizardDemoActive,
-    datos: datosActuales(),
+    datos: copiaDatos(),
     transferencias: resultado.transferencias,
     total: resultado.total
   });
