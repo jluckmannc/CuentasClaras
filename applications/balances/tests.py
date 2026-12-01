@@ -19,13 +19,14 @@ CASOS = json.loads((Path(__file__).parent / "casos_reparto.json").read_text(enco
 def entrada_de(caso):
     """Convierte un caso del JSON al formato que recibe calcular_reparto."""
     return validar_payload({"expenses": caso["gastos"], "people": caso["personas"], "caps": caso["topes"],
-                            "covered_by": caso.get("cubren")})
+                            "covered_by": caso.get("cubren"), "cover_split": caso.get("forma")})
 
 
 def reparto(caso):
     entrada = entrada_de(caso)
     return calcular_reparto(entrada["gastos"], cupos=entrada["cupos"], topes=entrada["topes"],
-                            orden=entrada["orden"], cubren=entrada["cubren"])
+                            orden=entrada["orden"], cubren=entrada["cubren"],
+                            proporcional=entrada["proporcional"])
 
 
 def gasto(nombre, monto, pagador, participantes):
@@ -200,6 +201,7 @@ class ValidarPayloadTests(SimpleTestCase):
         self.assertInvalido({"expenses": [base], "caps": {"Ana": -1}}, "mayor o igual a 0")
         self.assertInvalido({"expenses": [base], "covered_by": {"Ana": []}}, "al menos una persona que cubra")
         self.assertInvalido({"expenses": [base], "covered_by": {"Ana": "Luis"}}, "quienes cubren")
+        self.assertInvalido({"expenses": [base], "cover_split": {"Ana": "mitad"}}, "forma de repartir")
 
 
 class ProcesarGastosViewTests(SimpleTestCase):
@@ -278,6 +280,19 @@ class NotasYTransferenciasTests(SimpleTestCase):
     def test_sin_excepciones_no_hay_notas(self):
         from .services import procesar_gastos
         self.assertEqual(procesar_gastos({"expenses": [gasto("Cena", 1000, "Ana", ["Ana", "Luis"])]})["notas"], [])
+
+    def test_nota_segun_su_parte(self):
+        from .services import procesar_gastos
+        datos = procesar_gastos({
+            "expenses": [gasto("Carne", 60000, "Bruno", ["Andrés", "Bruno"]),
+                         gasto("Verduras", 30000, "Carla", ["Andrés", "Bruno", "Carla"])],
+            "caps": {"Andrés": 30000},
+            "cover_split": {"Andrés": "proportional"},
+        })
+        self.assertEqual(datos["notas"], [
+            "Andrés paga como máximo $30.000. Lo que falta ($10.000) lo cubren Bruno ($8.000) "
+            "y Carla ($2.000), según lo que le toca a cada uno.",
+        ])
 
     def test_tope_cubierto_por_una_sola_persona(self):
         from .services import procesar_gastos

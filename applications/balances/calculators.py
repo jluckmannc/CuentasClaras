@@ -14,6 +14,9 @@ previa del paso 3; ambos deben dar exactamente los mismos montos):
    quienes se eligieron para cubrirlo; si no se eligió a nadie en particular,
    todos los demás que tienen gastos. Ej.: faltan $10.000 y cubren Bruno y
    Carla -> $5.000 cada uno, aunque a Bruno le toque más que a Carla.
+   También se puede repartir "según su parte" (proporcional a lo que le toca
+   a cada uno): si a Bruno le tocan $40.000 y a Carla $10.000, Bruno pone
+   $8.000 y Carla $2.000.
 4. Todo es en pesos enteros y con aritmética exacta. Primero se suma lo que
    le toca a cada uno en todos los gastos como fracción exacta y se redondea
    una sola vez al final, con el método del resto mayor (empate: el que
@@ -79,7 +82,8 @@ def participantes_unicos(gasto: dict) -> list[str]:
 def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
                      topes: dict[str, int] | None = None,
                      orden: list[str] | None = None,
-                     cubren: dict[str, list[str]] | None = None) -> list[Persona]:
+                     cubren: dict[str, list[str]] | None = None,
+                     proporcional: set[str] | None = None) -> list[Persona]:
     """
     Devuelve una Persona por cada nombre, con su cuota, lo pagado y su balance.
 
@@ -87,6 +91,8 @@ def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
     - `topes`: {nombre: monto máximo}.
     - `cubren`: {nombre con tope: [quienes cubren lo que le falta]}; si no
       está, lo cubren todos los demás que tienen gastos.
+    - `proporcional`: nombres con tope cuyo faltante se reparte según la parte
+      de cada uno, en vez de en partes iguales.
     - `orden`: orden del grupo (el de la pantalla). Define los desempates del
       redondeo; los nombres que no estén se agregan en el orden en que aparecen
       en los gastos.
@@ -96,6 +102,7 @@ def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
     cupos = cupos or {}
     topes = topes or {}
     cubren = cubren or {}
+    proporcional = set(proporcional or ())
 
     personas: dict[str, Persona] = {}
 
@@ -137,16 +144,20 @@ def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
     # 3. Topes.
     for p in lista:
         p.tope = topes.get(p.nombre)
-    _aplicar_topes(lista, cubren)
+    _aplicar_topes(lista, cubren, proporcional)
     return lista
 
 
-def _aplicar_topes(personas: list[Persona], cubren: dict[str, list[str]]) -> None:
+def _aplicar_topes(personas: list[Persona], cubren: dict[str, list[str]],
+                   proporcional: set[str]) -> None:
     """
     Quien tiene tope menor a su parte queda fijo en su tope. Lo que le falta se
-    reparte en partes iguales por persona (contando cupos) entre quienes lo
-    cubren: los elegidos en `cubren[nombre]` o, si no hay elección, todos los
-    demás que tienen gastos. Quien ya quedó fijo en su tope no cubre a nadie.
+    reparte entre quienes lo cubren —los elegidos en `cubren[nombre]` o, si no
+    hay elección, todos los demás que tienen gastos—:
+      - en partes iguales por persona (contando cupos), o
+      - si `nombre` está en `proporcional`, según la parte exacta de cada uno
+        (`peso`): a quien le toca más, pone más.
+    Quien ya quedó fijo en su tope no cubre a nadie.
 
     Si al cubrir alguien supera su propio tope, queda fijo en su tope y lo que
     le sobra lo cubren sus propios cubridores. Se repite hasta que nadie supere
@@ -172,15 +183,19 @@ def _aplicar_topes(personas: list[Persona], cubren: dict[str, list[str]]) -> Non
             p.con_tope = True
             fijados.add(p.nombre)
 
+            segun_su_parte = p.nombre in proporcional
             elegidos = cubren.get(p.nombre)
             disponibles = [
                 q for q in personas
                 if q is not p and q.nombre not in fijados
                 and (q.nombre in elegidos if elegidos is not None else q.cuota_base > 0)
+                # Según su parte, a quien no tiene gastos no le toca poner nada.
+                and (q.peso > 0 if segun_su_parte else True)
             ]
             if not disponibles:
                 raise RepartoInvalido(f"No queda nadie para cubrir lo que no paga {p.nombre}.")
-            for q, monto in zip(disponibles, repartir_entero(falta, [q.cupos for q in disponibles])):
+            pesos = [q.peso if segun_su_parte else q.cupos for q in disponibles]
+            for q, monto in zip(disponibles, repartir_entero(falta, pesos)):
                 q.cuota += monto
 
 
