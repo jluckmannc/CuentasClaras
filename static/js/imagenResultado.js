@@ -141,9 +141,9 @@ function componer(ctx, datos, imagenLogo, dibujar) {
       if (completo) {
         ctx.fillStyle = COLOR.exito;
         ctx.beginPath();
-        ctx.arc(X0 + 16, y + 17, 16, 0, Math.PI * 2);
+        ctx.arc(X0 + 16, y + 13, 16, 0, Math.PI * 2);
         ctx.fill();
-        check(ctx, X0 + 16, y + 17, 0.85);
+        check(ctx, X0 + 16, y + 13, 0.85);
         ctx.fillStyle = COLOR.texto;
         ctx.font = fuente(500, 28);
         ctx.fillText('Todo pagado', X0 + 44, y + 1);
@@ -208,8 +208,10 @@ function componer(ctx, datos, imagenLogo, dibujar) {
           ctx.textAlign = 'left';
 
           let x = X0;
+          // Centros medidos con Poppins: el texto (30 px, arriba en y + 3) tiene su
+          // centro visual en y + 16, igual que la marca en la pantalla.
           if (conEstado) {
-            marca(ctx, X0 + 17, y + 21, hecha);
+            marca(ctx, X0 + 17, y + 16, hecha);
             x += 54;
           }
 
@@ -227,8 +229,8 @@ function componer(ctx, datos, imagenLogo, dibujar) {
           if (hecha) {
             // Tachado, como en la pantalla.
             ctx.fillStyle = COLOR.gris;
-            ctx.fillRect(x, y + 22, anchoPrefijo + ctx.measureText(nombre).width, 2);
-            ctx.fillRect(X1 - anchoMonto, y + 22, anchoMonto, 2);
+            ctx.fillRect(x, y + 18, anchoPrefijo + ctx.measureText(nombre).width, 2);
+            ctx.fillRect(X1 - anchoMonto, y + 18, anchoMonto, 2);
           }
         }
         y += 54;
