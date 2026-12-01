@@ -168,6 +168,7 @@ La pantalla es minimalista:
 - las transferencias se muestran agrupadas por quien paga ("Esteban le transfiere a Camila $21.000");
 - cada transferencia se puede tocar para marcarla como hecha;
 - las excepciones (cupos, montos máximos) se explican en una nota (`notas` de la respuesta);
+- "Ver cuánto pagó cada uno" despliega, solo si se pide, cuánto le tocaba y cuánto pagó cada persona (sin agregar contenido a la vista principal);
 - si nadie le debe a nadie, se dice así;
 - se comparte como PDF (`POST /exportar-pdf/`, archivo real generado en el servidor), como imagen PNG (generada en el navegador con canvas) o como texto con formato de WhatsApp. En el celular se abre el menú de compartir del sistema; en el computador se descarga.
 

@@ -446,6 +446,14 @@
           <p id="res-total" class="text-lg font-semibold text-primary-dark whitespace-nowrap tabular-nums"></p>
         </div>
 
+        <!-- Cuánto le tocaba y cuánto pagó cada uno: cerrado; se abre solo si se pide -->
+        <div id="res-detalle-bloque" class="hidden mt-2">
+          <button id="res-detalle-boton" type="button" class="cc-tactil flex items-center gap-1 text-xs font-medium text-primary underline-offset-2 hover:underline" aria-expanded="false" aria-controls="res-detalle">
+            <span id="res-detalle-texto">Ver cuánto pagó cada uno</span>
+          </button>
+          <ul id="res-detalle" class="hidden mt-3 divide-y divide-neutral-light rounded-xl border border-neutral-light" aria-label="Cuánto le tocaba y cuánto pagó cada uno"></ul>
+        </div>
+
         <!-- Solo en celulares que comparten el PDF: por si se quiere guardar en vez de enviar -->
         <div class="flex justify-end">
           <button id="res-descargar" type="button" class="hidden cc-tactil mt-1 text-xs font-medium text-primary underline-offset-2 hover:underline">Descargar el PDF</button>

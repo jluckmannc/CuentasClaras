@@ -10,7 +10,7 @@ import { pedirResultado, pedirPdf } from './apiService.js';
 import { guardarResultado, marcarHecha, borrarGuardado, claveTransferencia } from './guardado.js';
 import { crearImagen } from './imagenResultado.js';
 import { detenerAutoguardado } from './autoguardado.js';
-import { transicionar, entrarEnCascada, latir } from './animaciones.js';
+import { transicionar, entrarEnCascada, latir, girarFlecha } from './animaciones.js';
 
 let el = {};
 const estado = {
@@ -306,8 +306,57 @@ function render() {
     el.vacio,
     el.notas,
     el.totalFila,
+    el.detalleBloque,
     el.acciones
   ]);
+}
+
+// --- Detalle por persona (desplegable) -------------------------------------------
+// Para quien quiera revisar la cuenta: le tocaba − pagó = lo que paga o recibe.
+function filaPersona(p) {
+  const extras = [];
+  if (p.cupos > 1) extras.push(`paga por ${p.cupos}`);
+  if (p.tope !== null && p.tope !== undefined && p.cuota < p.cuota_base) {
+    extras.push(p.cuota === 0 ? 'no paga su parte' : `máximo ${formatearPesos(p.cuota)}`);
+  }
+  let resultado = 'Al día';
+  let clase = 'text-neutral-mid';
+  if (p.balance > 0) {
+    resultado = `Recibe ${formatearPesos(p.balance)}`;
+    clase = 'text-primary';
+  } else if (p.balance < 0) {
+    resultado = `Paga ${formatearPesos(-p.balance)}`;
+    clase = 'text-primary-dark';
+  }
+
+  return h(
+    'li',
+    { class: 'px-4 py-2.5' },
+    h('div', { class: 'flex items-baseline justify-between gap-3' },
+      h('p', { class: 'min-w-0 truncate text-sm font-medium text-primary-dark' },
+        p.nombre,
+        extras.length ? h('span', { class: 'ml-1.5 text-[11px] font-normal text-neutral-mid' }, extras.join(' · ')) : null),
+      h('p', { class: `shrink-0 text-sm font-semibold tabular-nums ${clase}` }, resultado)),
+    h('p', { class: 'mt-0.5 text-xs tabular-nums text-neutral-mid' },
+      `Le tocaba ${formatearPesos(p.cuota)} · pagó ${formatearPesos(p.pagado)}`)
+  );
+}
+
+function renderDetalle() {
+  const personas = estado.resultado.personas.filter((p) => p.cuota_base > 0 || p.pagado > 0);
+  el.detalle.replaceChildren(...personas.map(filaPersona));
+  mostrar(el.detalleBloque, personas.length > 0);
+}
+
+function alternarDetalle() {
+  const abrir = el.detalle.classList.contains('hidden');
+  transicionar(el.tarjeta, [], () => {
+    mostrar(el.detalle, abrir);
+    el.detalleBoton.setAttribute('aria-expanded', String(abrir));
+    el.detalleTexto.textContent = abrir ? 'Ocultar cuánto pagó cada uno' : 'Ver cuánto pagó cada uno';
+    el.detalleBoton.querySelector('svg')?.classList.toggle('rotate-180', abrir);
+  }).then(programarRevisionBarra);
+  girarFlecha(el.detalleBloque, abrir);
 }
 
 function dibujarResultado() {
@@ -327,6 +376,7 @@ function dibujarResultado() {
 
   el.total.textContent = formatearPesos(total);
   mostrar(el.totalFila, true);
+  renderDetalle();
 
   const compartePdf = puedeCompartir('application/pdf', 'resumen.pdf');
   el.pdf.textContent = compartePdf ? 'Compartir PDF' : 'Descargar PDF';
@@ -348,7 +398,7 @@ function mostrarError(mensaje) {
 }
 
 function reiniciarVista() {
-  [el.lista, el.vacio, el.notas, el.totalFila, el.acciones, el.error, el.progreso].forEach((e) => mostrar(e, false));
+  [el.lista, el.vacio, el.notas, el.totalFila, el.detalleBloque, el.acciones, el.error, el.progreso].forEach((e) => mostrar(e, false));
   el.progresoBarra.style.width = '0%';
   estado.completo = false;
   el.subtitulo.textContent = 'Toca cada transferencia cuando esté hecha.';
@@ -375,6 +425,10 @@ export function initPasoResultado({ alVolver }) {
     reintentar: document.getElementById('res-reintentar'),
     totalFila: document.getElementById('res-total-fila'),
     total: document.getElementById('res-total'),
+    detalleBloque: document.getElementById('res-detalle-bloque'),
+    detalleBoton: document.getElementById('res-detalle-boton'),
+    detalleTexto: document.getElementById('res-detalle-texto'),
+    detalle: document.getElementById('res-detalle'),
     acciones: document.getElementById('res-acciones'),
     sensor: document.getElementById('res-sensor'),
     pdf: document.getElementById('res-pdf'),
@@ -386,6 +440,8 @@ export function initPasoResultado({ alVolver }) {
 
   el.volver.addEventListener('click', alVolver);
   el.reintentar.addEventListener('click', () => mostrarPasoResultado());
+  el.detalleBoton.append(icono('chevron', 'h-3.5 w-3.5 transition-none'));
+  el.detalleBoton.addEventListener('click', alternarDetalle);
   programarRevisionBarra = barraFlotante(el.acciones, el.sensor);
   el.pdf.addEventListener('click', () => compartirPdf());
   el.descargar.addEventListener('click', () => compartirPdf({ forzarDescarga: true }));
