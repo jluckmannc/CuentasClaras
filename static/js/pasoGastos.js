@@ -2,7 +2,7 @@
 // Paso 2: registrar gastos (qué, cuánto, quién pagó, entre quiénes, propina).
 // Un solo formulario sirve para agregar y para editar.
 import { participantsList, gastosList } from './stateManager.js';
-import { formatearPesos, formatearDigitos, enlazarCampoMonto, montoDesdeTexto, unirLista, plural } from './format.js';
+import { formatearPesos, formatearDigitos, enlazarCampoMonto, montoDesdeTexto, marcarProblemaMonto, unirLista, plural } from './format.js';
 import { h, icono, chip, marcarCampo, mostrarMensaje, mostrarAviso, confirmar, desplazarHasta, enfocarCampo as enfocarTexto } from './ui.js';
 import { transicionar, transicionarLista, aparecer, desvanecer, colapsar, girarFlecha, terminarAnimaciones } from './animaciones.js';
 import { PROPINAS_SUGERIDAS, PROPINA_PREDETERMINADA, totalDe, propinaDe, propinaEsMonto, dividirGasto, cuposDe } from './calculos.js';
@@ -158,6 +158,8 @@ function reiniciarFormulario() {
   borrador.propina = null;
   ultimoPorcentaje = PROPINA_PREDETERMINADA;
   el.propinaMonto.value = '';
+  marcarProblemaMonto(el.monto);
+  marcarProblemaMonto(el.propinaMonto);
   mostrarErrores([]);
   renderFormulario();
   renderLista();
@@ -183,6 +185,8 @@ function llenarFormulario(gasto) {
     if (borrador.propina !== null) ultimoPorcentaje = borrador.propina;
     el.propinaMonto.value = '';
   }
+  marcarProblemaMonto(el.monto);
+  marcarProblemaMonto(el.propinaMonto);
   mostrarErrores([]);
   renderFormulario();
   renderLista();
@@ -202,6 +206,17 @@ function gastoDesdeBorrador() {
 }
 
 function guardar() {
+  // Un monto mal escrito ("-1200", "1,500") no se guarda ni se corrige solo:
+  // el campo ya muestra el motivo; se lleva el foco ahí.
+  if (marcarProblemaMonto(el.monto)) {
+    enfocarTexto(el.monto);
+    return;
+  }
+  if (borrador.propina === 'monto' && marcarProblemaMonto(el.propinaMonto)) {
+    enfocarTexto(el.propinaMonto);
+    return;
+  }
+
   const gasto = gastoDesdeBorrador();
   const faltantes = [];
   if (!gasto.expense_name) faltantes.push('nombre');

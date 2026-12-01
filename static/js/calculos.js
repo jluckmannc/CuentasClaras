@@ -6,8 +6,9 @@
 // 2. Quien "paga por varias personas" (cupos) cuenta como esa cantidad de personas
 //    en cada gasto donde participa. Ej.: $30.000 entre Pedro (3), Ana y Luis
 //    = 5 cuotas de $6.000 -> Pedro $18.000, Ana $6.000, Luis $6.000.
-// 3. Topes: quien tiene tope paga como máximo ese monto. La diferencia se reparte
-//    entre el resto del grupo en proporción a lo que ya le tocaba a cada uno.
+// 3. Topes: quien tiene tope paga como máximo ese monto. Lo que le falta lo cubren,
+//    en partes iguales por persona (contando cupos), quienes se eligieron para
+//    cubrirlo; si no se eligió a nadie, todos los demás que tienen gastos.
 // 4. Todo se trabaja en pesos enteros con aritmética exacta. Lo que le toca a
 //    cada uno en todos los gastos se suma como fracción exacta y se redondea una
 //    sola vez al final (método del resto mayor; empate: el que va primero). Así
@@ -132,56 +133,57 @@ export function calcularCuotas(participantes, gastos) {
   return { total, personas: lista };
 }
 
-// Aplica los topes sobre las cuotas base. Quien tiene tope menor a lo que le
-// tocaría queda fijo en su tope; el resto se reparte entre los demás en
-// proporción a su cuota base exacta (`peso`), repitiendo hasta que nadie más
-// supere su tope.
-// Mismo algoritmo y misma aritmética exacta que calculators._aplicar_topes.
-export function aplicarTopes(personas, topes = {}) {
-  const sumar = (valores) => valores.reduce((suma, valor) => suma + valor, 0);
+// Aplica los topes sobre las cuotas base. Quien tiene tope menor a su parte
+// queda fijo en su tope; lo que le falta se reparte en partes iguales por
+// persona (contando cupos) entre quienes lo cubren: los elegidos en
+// `cubren[nombre]` o, si no hay elección, todos los demás que tienen gastos.
+// Si al cubrir alguien supera su propio tope, queda fijo y su exceso lo cubren
+// sus propios cubridores. Mismo algoritmo y mismo orden que
+// calculators._aplicar_topes, para que los montos sean idénticos.
+export function aplicarTopes(personas, topes = {}, cubren = {}) {
   const topeDe = (p) => {
     const tope = topes[p.nombre];
     return tope === undefined || tope === null ? null : Math.round(Number(tope) || 0);
   };
-
-  const total = sumar(personas.map((p) => p.base));
-  const fijados = new Map();
-  let receptores = [];
+  const cuota = new Map(personas.map((p) => [p.nombre, p.base]));
+  const fijados = new Set();
 
   for (;;) {
-    receptores = personas.filter((p) => !fijados.has(p.nombre) && p.peso > 0n);
-    const restante = total - sumar([...fijados.values()]);
-    const sumaPesos = receptores.reduce((suma, p) => suma + p.peso, 0n);
+    const excedidos = personas.filter((p) => {
+      const tope = topeDe(p);
+      return !fijados.has(p.nombre) && tope !== null && cuota.get(p.nombre) > tope;
+    });
+    if (!excedidos.length) break;
 
-    if (!receptores.length) {
-      if (restante > 0) {
+    for (const p of excedidos) {
+      const tope = topeDe(p);
+      const falta = cuota.get(p.nombre) - tope;
+      cuota.set(p.nombre, tope);
+      fijados.add(p.nombre);
+
+      const elegidos = Array.isArray(cubren[p.nombre]) ? new Set(cubren[p.nombre]) : null;
+      const disponibles = personas.filter(
+        (q) => q !== p && !fijados.has(q.nombre) && (elegidos ? elegidos.has(q.nombre) : q.base > 0)
+      );
+      if (!disponibles.length) {
         return {
           valido: false,
-          motivo: 'No queda nadie sin tope para cubrir la diferencia.',
-          personas: personas.map((p) => ({ ...p, monto: p.base, delta: 0, tope: topes[p.nombre] ?? null, conTope: false }))
+          motivo: `No queda nadie para cubrir lo que no paga ${p.nombre}.`,
+          personas: personas.map((q) => ({ ...q, monto: q.base, delta: 0, tope: topes[q.nombre] ?? null, conTope: false }))
         };
       }
-      break;
+      repartirEntero(falta, disponibles.map((q) => q.cupos ?? 1)).forEach((monto, i) => {
+        const nombre = disponibles[i].nombre;
+        cuota.set(nombre, cuota.get(nombre) + monto);
+      });
     }
-
-    // Lo que le tocaría a p ahora es restante * peso / sumaPesos; se compara sin dividir.
-    const nuevos = receptores.filter((p) => {
-      const tope = topeDe(p);
-      return tope !== null && BigInt(tope) * sumaPesos < BigInt(restante) * p.peso;
-    });
-    if (!nuevos.length) break;
-    nuevos.forEach((p) => fijados.set(p.nombre, topeDe(p)));
   }
-
-  const restante = total - sumar([...fijados.values()]);
-  const montos = receptores.length ? repartirEntero(restante, receptores.map((p) => p.peso)) : [];
-  const porNombre = new Map(receptores.map((p, i) => [p.nombre, montos[i]]));
 
   return {
     valido: true,
     motivo: '',
     personas: personas.map((p) => {
-      const monto = fijados.has(p.nombre) ? fijados.get(p.nombre) : porNombre.get(p.nombre) ?? 0;
+      const monto = cuota.get(p.nombre);
       return {
         ...p,
         monto,
@@ -193,8 +195,8 @@ export function aplicarTopes(personas, topes = {}) {
   };
 }
 
-export function calcularReparto({ participantes, gastos, topes = {} }) {
+export function calcularReparto({ participantes, gastos, topes = {}, cubren = {} }) {
   const { total, personas } = calcularCuotas(participantes, gastos);
-  const resultado = aplicarTopes(personas, topes);
+  const resultado = aplicarTopes(personas, topes, cubren);
   return { total, ...resultado };
 }

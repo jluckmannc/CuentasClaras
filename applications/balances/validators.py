@@ -10,11 +10,15 @@ formato anterior):
      "payer": "Camila", "participants": ["Camila", "Pedro"]}
   ],
   "people": [{"name": "Camila", "headcount": 1}, {"name": "Pedro", "headcount": 3}],
-  "caps": {"Camila": 5000}
+  "caps": {"Camila": 5000},
+  "covered_by": {"Camila": ["Pedro"]}
 }
 
 - headcount: cuántas personas cubre (1 a MAX_HEADCOUNT).
 - caps: monto máximo que paga esa persona (entero >= 0).
+- covered_by (opcional): quiénes cubren lo que no paga cada persona con
+  máximo, en partes iguales. Si no está, lo cubren todos los demás que tienen
+  gastos.
 - tip (opcional, en cada gasto): cuánto de expense_amount es propina. Solo se
   usa para mostrarlo en el PDF; el cálculo usa expense_amount.
 """
@@ -116,4 +120,17 @@ def validar_payload(datos) -> dict:
             raise PayloadInvalido("Cada monto máximo debe ser un entero mayor o igual a 0.")
         topes[nombre] = tope
 
-    return {"gastos": gastos, "cupos": cupos, "topes": topes, "orden": orden}
+    covered_by = datos.get("covered_by", {})
+    if covered_by is None:
+        covered_by = {}
+    if not isinstance(covered_by, dict):
+        raise PayloadInvalido("La lista de quienes cubren los máximos no es válida.")
+    cubren = {}
+    for nombre, quienes in covered_by.items():
+        if not _nombre_valido(nombre) or not isinstance(quienes, list) or not all(_nombre_valido(q) for q in quienes):
+            raise PayloadInvalido("La lista de quienes cubren los máximos no es válida.")
+        if not quienes:
+            raise PayloadInvalido(f"Elige al menos una persona que cubra lo que no paga {nombre}.")
+        cubren[nombre] = list(dict.fromkeys(quienes))
+
+    return {"gastos": gastos, "cupos": cupos, "topes": topes, "orden": orden, "cubren": cubren}

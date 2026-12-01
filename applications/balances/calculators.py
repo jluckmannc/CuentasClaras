@@ -10,8 +10,10 @@ previa del paso 3; ambos deben dar exactamente los mismos montos):
    personas en cada gasto donde participa. Ej.: $30.000 entre Pedro (3), Ana
    y Luis = 5 cuotas de $6.000 -> Pedro $18.000, Ana $6.000, Luis $6.000.
 3. Topes ("paga como máximo $X"): quien tiene tope paga como máximo ese monto.
-   La diferencia la cubre el resto del grupo en proporción a lo que ya le
-   tocaba a cada uno.
+   Lo que le falta lo cubren, en partes iguales por persona (contando cupos),
+   quienes se eligieron para cubrirlo; si no se eligió a nadie en particular,
+   todos los demás que tienen gastos. Ej.: faltan $10.000 y cubren Bruno y
+   Carla -> $5.000 cada uno, aunque a Bruno le toque más que a Carla.
 4. Todo es en pesos enteros y con aritmética exacta. Primero se suma lo que
    le toca a cada uno en todos los gastos como fracción exacta y se redondea
    una sola vez al final, con el método del resto mayor (empate: el que
@@ -76,12 +78,15 @@ def participantes_unicos(gasto: dict) -> list[str]:
 
 def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
                      topes: dict[str, int] | None = None,
-                     orden: list[str] | None = None) -> list[Persona]:
+                     orden: list[str] | None = None,
+                     cubren: dict[str, list[str]] | None = None) -> list[Persona]:
     """
     Devuelve una Persona por cada nombre, con su cuota, lo pagado y su balance.
 
     - `cupos`: {nombre: personas que cubre}; por defecto 1.
     - `topes`: {nombre: monto máximo}.
+    - `cubren`: {nombre con tope: [quienes cubren lo que le falta]}; si no
+      está, lo cubren todos los demás que tienen gastos.
     - `orden`: orden del grupo (el de la pantalla). Define los desempates del
       redondeo; los nombres que no estén se agregan en el orden en que aparecen
       en los gastos.
@@ -90,6 +95,7 @@ def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
     """
     cupos = cupos or {}
     topes = topes or {}
+    cubren = cubren or {}
 
     personas: dict[str, Persona] = {}
 
@@ -131,51 +137,51 @@ def calcular_reparto(gastos: list[dict], cupos: dict[str, int] | None = None,
     # 3. Topes.
     for p in lista:
         p.tope = topes.get(p.nombre)
-    _aplicar_topes(lista)
+    _aplicar_topes(lista, cubren)
     return lista
 
 
-def _aplicar_topes(personas: list[Persona]) -> None:
+def _aplicar_topes(personas: list[Persona], cubren: dict[str, list[str]]) -> None:
     """
-    Quien tiene tope menor a lo que le tocaría queda fijo en su tope; el resto
-    se reparte entre los demás en proporción a su cuota base exacta (`peso`).
-    Se repite hasta que nadie más supere su tope.
+    Quien tiene tope menor a su parte queda fijo en su tope. Lo que le falta se
+    reparte en partes iguales por persona (contando cupos) entre quienes lo
+    cubren: los elegidos en `cubren[nombre]` o, si no hay elección, todos los
+    demás que tienen gastos. Quien ya quedó fijo en su tope no cubre a nadie.
+
+    Si al cubrir alguien supera su propio tope, queda fijo en su tope y lo que
+    le sobra lo cubren sus propios cubridores. Se repite hasta que nadie supere
+    su tope; siempre en el orden del grupo, para que el resultado sea el mismo
+    que en calculos.js.
     """
-    total = sum(p.cuota_base for p in personas)
-    fijados: dict[str, int] = {}
+    for p in personas:
+        p.cuota = p.cuota_base
+        p.con_tope = False
+    fijados: set[str] = set()
 
     while True:
-        receptores = [p for p in personas if p.nombre not in fijados and p.peso > 0]
-        restante = total - sum(fijados.values())
-        suma_pesos = sum(p.peso for p in receptores)
-
-        if not receptores:
-            if restante > 0:
-                raise RepartoInvalido("No queda nadie sin tope para cubrir la diferencia.")
-            break
-
-        # Lo que le tocaría a p ahora es restante * peso / suma_pesos;
-        # se compara sin dividir para que sea exacto.
-        nuevos = [
-            p for p in receptores
-            if p.tope is not None and p.tope * suma_pesos < restante * p.peso
+        excedidos = [
+            p for p in personas
+            if p.nombre not in fijados and p.tope is not None and p.cuota > p.tope
         ]
-        if not nuevos:
-            break
-        for p in nuevos:
-            fijados[p.nombre] = p.tope
+        if not excedidos:
+            return
 
-    restante = total - sum(fijados.values())
-    montos = repartir_entero(restante, [p.peso for p in receptores]) if receptores else []
-    por_nombre = dict(zip((p.nombre for p in receptores), montos))
-
-    for p in personas:
-        if p.nombre in fijados:
-            p.cuota = fijados[p.nombre]
+        for p in excedidos:
+            falta = p.cuota - p.tope
+            p.cuota = p.tope
             p.con_tope = True
-        else:
-            p.cuota = por_nombre.get(p.nombre, 0)
-            p.con_tope = False
+            fijados.add(p.nombre)
+
+            elegidos = cubren.get(p.nombre)
+            disponibles = [
+                q for q in personas
+                if q is not p and q.nombre not in fijados
+                and (q.nombre in elegidos if elegidos is not None else q.cuota_base > 0)
+            ]
+            if not disponibles:
+                raise RepartoInvalido(f"No queda nadie para cubrir lo que no paga {p.nombre}.")
+            for q, monto in zip(disponibles, repartir_entero(falta, [q.cupos for q in disponibles])):
+                q.cuota += monto
 
 
 def calcular_transferencias(personas: list[Persona]) -> list[dict]:

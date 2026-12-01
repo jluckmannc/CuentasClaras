@@ -32,6 +32,7 @@ def calcular(datos) -> dict:
         cupos=entrada["cupos"],
         topes=entrada["topes"],
         orden=entrada["orden"],
+        cubren=entrada["cubren"],
     )
     return {
         "gastos": entrada["gastos"],
@@ -53,18 +54,22 @@ def notas_del_reparto(personas: list[Persona]) -> list[str]:
         partes += [f"{p.nombre} por {p.cupos}" for p in resto]
         notas.append(unir_lista(partes) + ".")
 
+    # Con montos explícitos, para que cualquiera pueda comprobar la cuenta:
+    # "Lo que falta ($10.000) lo cubren Bruno ($5.000) y Carla ($5.000)."
     con_tope = [p for p in personas if p.con_tope]
     if con_tope:
         partes = [
-            f"{p.nombre} no paga su parte" if p.cuota == 0 else f"{p.nombre} paga como máximo {formatear_pesos(p.cuota)}"
+            f"{p.nombre} no paga nada" if p.cuota == 0 else f"{p.nombre} paga como máximo {formatear_pesos(p.cuota)}"
             for p in con_tope
         ]
-        cubren = [p.nombre for p in personas if not p.con_tope and p.cuota > p.cuota_base]
+        cubren = [(p.nombre, p.cuota - p.cuota_base) for p in personas if not p.con_tope and p.cuota > p.cuota_base]
+        falta = formatear_pesos(sum(monto for _, monto in cubren))
         texto = unir_lista(partes) + "."
         if len(cubren) == 1:
-            texto += f" La diferencia la cubre {cubren[0]}."
+            texto += f" Lo que falta ({falta}) lo cubre {cubren[0][0]}."
         elif cubren:
-            texto += f" La diferencia la cubren {unir_lista(cubren)}, según lo que le toca a cada uno."
+            detalle = unir_lista([f"{nombre} ({formatear_pesos(monto)})" for nombre, monto in cubren])
+            texto += f" Lo que falta ({falta}) lo cubren {detalle}."
         notas.append(texto)
 
     return notas
