@@ -52,6 +52,7 @@ CuentasClaras/
 │       ├── apps.py
 │       ├── calculators.py      # cálculo del reparto y transferencias (funciones puras)
 │       ├── casos_reparto.json  # casos compartidos: backend y calculos.js deben cumplirlos
+│       ├── casos_pagos.json    # casos compartidos de transferencias con pagos ya hechos
 │       ├── models.py
 │       ├── pdf.py              # PDF del resumen (fpdf2 + Poppins)
 │       ├── services.py         # arma la respuesta de /procesar-gastos/ y el PDF
@@ -158,7 +159,7 @@ La vista previa la calcula `static/js/calculos.js`; el resultado final lo calcul
 
 ### Guardado en el dispositivo
 
-Todo lo ingresado (personas, gastos, máximos, en qué paso se iba) y las transferencias marcadas como hechas se guarda en localStorage después de cada cambio (`autoguardado.js` + `guardado.js`), no solo al llegar al Resultado. Al recargar en cualquier paso se recupera; al volver otro día, el paso 1 ofrece "Tu última cuenta" con un botón Continuar que lleva al paso donde se iba. "Empezar de nuevo" lo borra. No se envía a ningún servidor.
+Todo lo ingresado (personas, gastos, máximos, transferencias ya hechas, en qué paso se iba) se guarda en localStorage después de cada cambio (`autoguardado.js` + `guardado.js`), no solo al llegar al Resultado. Al recargar en cualquier paso se recupera; al volver otro día, el paso 1 ofrece "Tu última cuenta" con un botón Continuar que lleva al paso donde se iba. "Empezar de nuevo" lo borra. No se envía a ningún servidor.
 
 ### Paso 4 — Resultado
 
@@ -167,7 +168,7 @@ El frontend envía los gastos a `POST /procesar-gastos/`. El backend calcula cu�
 La pantalla es minimalista:
 
 - las transferencias se muestran agrupadas por quien paga ("Esteban le transfiere a Camila $21.000");
-- cada transferencia se puede tocar para marcarla como hecha;
+- cada transferencia se puede tocar para marcarla como hecha: queda registrada como un pago (`pagosHechos`) y se descuenta de lo pendiente. Si después cambia un gasto, solo queda la diferencia (Esteban ya pagó $3.000 y ahora debía $3.100: aparece tachado "$3.000" y pendiente "$100"). Marcar una nunca cambia las demás. Tocar una hecha la desmarca;
 - las excepciones (cupos, montos máximos) se explican en una nota (`notas` de la respuesta);
 - "Ver cuánto pagó cada uno" despliega, solo si se pide, la parte de cada persona y cuánto pagó (sin agregar contenido a la vista principal);
 - si nadie le debe a nadie, se dice así;
@@ -186,8 +187,9 @@ Reglas:
 3. Todo es en pesos enteros con aritmética exacta. Lo que le toca a cada uno se suma como fracción exacta en todos los gastos y se redondea una sola vez al final, con el método del resto mayor (empate: el que aparece primero). Nadie queda a $1 o más del monto exacto y las sumas cuadran sin diferencias. El detalle por gasto del paso 3 se redondea gasto a gasto; si difiere del total, se muestra una línea "Ajuste por redondeo".
 4. Balance = pagado − cuota.
 5. Transferencias: primero se emparejan deudas y créditos del mismo monto; luego se cruza siempre la deuda más grande con el crédito más grande.
+6. Pagos ya hechos (`payments`): se descuentan en el orden en que se hicieron. Si un pago calza con una transferencia pendiente (mismas personas y monto igual o menor), se le resta; si no calza (porque un gasto cambió después de pagar), se recalculan las pendientes sobre los saldos que quedan. Así, marcar una transferencia como hecha nunca cambia las demás (recalcular todo desde cero sí las cambiaba en ~5% de los casos, al formarse montos iguales). El saldo de cada persona (`balance`) no cambia con los pagos: es lo que pagó menos su parte.
 
-`static/js/calculos.js` replica exactamente las reglas 1 a 3 para la vista previa del paso 3. **Si cambias una regla, cámbiala en ambos archivos y agrega el caso a `casos_reparto.json`.**
+`static/js/calculos.js` replica exactamente las reglas 1 a 3 para la vista previa del paso 3, y las 5 y 6 para que el paso 4 recalcule lo pendiente al instante al marcar una transferencia. **Si cambias una regla, cámbiala en ambos archivos y agrega el caso a `casos_reparto.json` (reparto) o `casos_pagos.json` (transferencias).**
 
 ---
 
@@ -299,6 +301,7 @@ Estado compartido en memoria:
 - `topesReparto`: `{ nombre: montoMaximo }` (paso 3, "paga como máximo").
 - `cubrenReparto`: `{ nombre: [quienes cubren] }`, solo si se eligió a algunos; si no está, cubren todos los demás.
 - `formaCubrir`: `{ nombre: 'compartido' }` si lo que falta se reparte según los gastos compartidos con esa persona; si no está, por igual.
+- `pagosHechos`: `[{ deudor, acreedor, monto }]`, transferencias ya hechas en el orden en que se marcaron (paso 4). Al quitar a una persona en el paso 1 se borran las suyas (con aviso). Las marcas guardadas antes (versión 2 de `guardado.js`, "quién|a quién|monto") se convierten en pagos al leerlas.
 
 Contiene datos de prueba cuando la URL entra directo a `#paso2`, `#paso3` o `#paso4` (escenario elegible con `?demo=`). Una recarga en medio de una sesión real no carga datos de prueba.
 
@@ -320,7 +323,7 @@ Formato de montos y nombres; utilidades de interfaz (`h()` para crear DOM seguro
 
 ### `pasoResultado.js`, `imagenResultado.js`, `guardado.js`
 
-Paso 4: arma el payload, muestra las transferencias, guarda cuáles están hechas y comparte (PDF, imagen, texto). El PDF se pide apenas llega el resultado para que "Compartir" abra el menú del celular al instante.
+Paso 4: arma el payload, muestra lo hecho y lo pendiente (calculado con `transferenciasPendientes` y `filasPorDeudor` de `calculos.js`), registra los pagos al marcar y comparte (PDF, imagen, texto). El PDF se pide apenas llega el resultado y de nuevo poco después de marcar, para que "Compartir" abra el menú del celular al instante.
 
 ### `apiService.js`
 
@@ -372,6 +375,7 @@ El frontend envía al backend un payload con esta forma (`people` y `caps` son o
 - `covered_by` (opcional): `{"Rocío": ["Camila"]}`, quiénes cubren lo que no paga cada persona con máximo. Sin él, cubren todos los demás que tienen gastos.
 - `cover_split` (opcional): `{"Rocío": "shared"}` para que lo de cada gasto lo cubran quienes lo compartieron con Rocío; sin él (o con `"equal"`), por igual.
 - `tip` (opcional, en cada gasto): cuánto de `expense_amount` es propina. Solo se usa para mostrarlo en el PDF.
+- `payments` (opcional): `[{"from": "Esteban", "to": "Camila", "amount": 10000}]`, transferencias ya hechas en el orden en que se hicieron. Se descuentan de lo pendiente (regla 6). Solo entre personas del grupo.
 
 El backend responde (ejemplo real para el payload anterior: $6.600 por persona; Esteban cubre 3 y Rocío paga como máximo $5.000, así que sus $1.600 restantes se reparten en partes iguales por persona: Camila 1 parte y Esteban 3):
 
@@ -395,6 +399,7 @@ El backend responde (ejemplo real para el payload anterior: $6.600 por persona; 
     {"deudor": "Esteban", "acreedor": "Camila", "monto": 21000},
     {"deudor": "Rocío", "acreedor": "Camila", "monto": 5000}
   ],
+  "pagos": [],
   "notas": [
     "Esteban paga por 3 personas.",
     "Rocío paga como máximo $5.000. Lo que falta ($1.600) lo cubren Camila ($400) y Esteban ($1.200)."
@@ -402,7 +407,9 @@ El backend responde (ejemplo real para el payload anterior: $6.600 por persona; 
 }
 ```
 
-`POST /exportar-pdf/` recibe el mismo payload y responde el PDF (`application/pdf`, descarga `cuentas-claras-AAAA-MM-DD.pdf`). Requiere el token CSRF (la vista del wizard deja la cookie).
+`transferencias` es lo pendiente (ya descontados los `payments`) y `pagos` repite los pagos recibidos, validados, con la misma forma que las transferencias.
+
+`POST /exportar-pdf/` recibe el mismo payload y responde el PDF, con lo ya transferido marcado y lo que falta (`application/pdf`, descarga `cuentas-claras-AAAA-MM-DD.pdf`). Requiere el token CSRF (la vista del wizard deja la cookie).
 
 Errores: `{"error": "mensaje para el usuario"}` con status 400 (payload inválido o topes imposibles) o 405 (método distinto de POST).
 

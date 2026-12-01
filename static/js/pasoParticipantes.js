@@ -1,7 +1,7 @@
 // pasoParticipantes.js
 // Paso 1: quiénes participaron y, opcionalmente, por cuántas personas paga cada uno.
-import { participantsList, gastosList, topesReparto, cubrenReparto, formaCubrir, wizardDemoActive, cargarDatos } from './stateManager.js';
-import { normalizarNombre, claveNombre, plural, formatearPesos } from './format.js';
+import { participantsList, gastosList, topesReparto, cubrenReparto, formaCubrir, pagosHechos, wizardDemoActive, cargarDatos } from './stateManager.js';
+import { normalizarNombre, claveNombre, plural, formatearPesos, unirLista } from './format.js';
 import { leerGuardado, borrarGuardado } from './guardado.js';
 import { h, icono, marcarCampo, mostrarMensaje, confirmar, mostrarAviso, enfocarCampo } from './ui.js';
 import { cuposDe } from './calculos.js';
@@ -117,15 +117,23 @@ function agregarDesdeCampo() {
 async function quitarParticipante(nombre) {
   const pagados = gastosList.filter((g) => g.payer === nombre);
   const participa = gastosList.filter((g) => g.payer !== nombre && g.participants.includes(nombre));
+  const transferencias = pagosHechos.filter((p) => p.deudor === nombre || p.acreedor === nombre);
+  const avisar = pagados.length || participa.length || transferencias.length;
 
-  if (pagados.length || participa.length) {
+  if (avisar) {
     const partes = [];
     if (pagados.length) partes.push(`se borrará${pagados.length === 1 ? ' el gasto que pagó' : `n los ${pagados.length} gastos que pagó`}`);
     if (participa.length) partes.push(`dejará de contar en ${plural(participa.length, 'gasto')}`);
+    if (transferencias.length) {
+      partes.push(transferencias.length === 1
+        ? 'se borrará una transferencia ya hecha'
+        : `se borrarán ${transferencias.length} transferencias ya hechas`);
+    }
+    const dondeAparece = pagados.length || participa.length ? 'ya aparece en los gastos' : 'ya tiene transferencias hechas';
 
     const ok = await confirmar({
       titulo: `¿Quitar a ${nombre}?`,
-      mensaje: `${nombre} ya aparece en los gastos. Si lo quitas, ${partes.join(' y ')}.`,
+      mensaje: `${nombre} ${dondeAparece}. Si lo quitas, ${unirLista(partes)}.`,
       textoConfirmar: 'Quitar',
       peligro: true
     });
@@ -148,6 +156,9 @@ async function quitarParticipante(nombre) {
   delete topesReparto[nombre];
   delete cubrenReparto[nombre];
   delete formaCubrir[nombre];
+  for (let i = pagosHechos.length - 1; i >= 0; i -= 1) {
+    if (pagosHechos[i].deudor === nombre || pagosHechos[i].acreedor === nombre) pagosHechos.splice(i, 1);
+  }
   Object.keys(cubrenReparto).forEach((otro) => {
     cubrenReparto[otro] = cubrenReparto[otro].filter((quien) => quien !== nombre);
     if (!cubrenReparto[otro].length) delete cubrenReparto[otro];
@@ -156,7 +167,7 @@ async function quitarParticipante(nombre) {
 
   renderAnimado();
   limpiar();
-  if (pagados.length || participa.length) {
+  if (avisar) {
     mostrarAviso(`${nombre} fue quitado del grupo`);
   }
   enfocarCampo(el.input);

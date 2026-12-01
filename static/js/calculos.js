@@ -17,10 +17,13 @@
 //    nadie queda a $1 o más del monto exacto y las sumas cuadran. El detalle por
 //    gasto se redondea gasto a gasto y puede diferir en algunos pesos del total.
 //
+// Al final están las transferencias del paso 4 (reglas 5 y 6 de calculators.py):
+// lo pendiente se recalcula aquí al marcar una transferencia como hecha.
+//
 // El backend replica exactamente estas reglas en
 // applications/balances/calculators.py y es quien calcula el resultado final
 // (paso 4). Si cambias una regla aquí, cámbiala allá y agrega el caso a
-// applications/balances/casos_reparto.json (lo usan las pruebas).
+// applications/balances/casos_reparto.json o casos_pagos.json (los usan las pruebas).
 
 export const PROPINAS_SUGERIDAS = [5, 10, 15, 20];
 export const PROPINA_PREDETERMINADA = 10;
@@ -224,4 +227,100 @@ export function calcularReparto({ participantes, gastos, topes = {}, cubren = {}
   const { total, personas, participantesPorGasto } = calcularCuotas(participantes, gastos);
   const resultado = aplicarTopes(personas, topes, cubren, forma, participantesPorGasto);
   return { total, ...resultado };
+}
+
+// --- Transferencias del paso 4 ----------------------------------------------------
+// Replica calcular_transferencias y filas_por_deudor de calculators.py (reglas 5
+// y 6), para que el paso 4 recalcule lo pendiente al instante al marcar una
+// transferencia. Casos compartidos: applications/balances/casos_pagos.json.
+
+// Regla 5: primero se emparejan deudas y créditos del mismo monto; luego se cruza
+// la deuda más grande con el crédito más grande (desempate: orden del grupo).
+function transferenciasMinimas(saldos, orden) {
+  const posicion = new Map(orden.map((nombre, i) => [nombre, i]));
+  const ordenar = (lista) => lista.sort((a, b) => b[1] - a[1] || posicion.get(a[0]) - posicion.get(b[0]));
+  let deudores = orden.filter((nombre) => saldos.get(nombre) < 0).map((nombre) => [nombre, -saldos.get(nombre)]);
+  let acreedores = orden.filter((nombre) => saldos.get(nombre) > 0).map((nombre) => [nombre, saldos.get(nombre)]);
+  const transferencias = [];
+
+  ordenar(deudores);
+  ordenar(acreedores);
+  for (const deudor of deudores) {
+    const igual = acreedores.find((acreedor) => acreedor[1] === deudor[1] && acreedor[1] > 0);
+    if (!igual) continue;
+    transferencias.push({ deudor: deudor[0], acreedor: igual[0], monto: deudor[1] });
+    igual[1] = 0;
+    deudor[1] = 0;
+  }
+  deudores = deudores.filter((d) => d[1] > 0);
+  acreedores = acreedores.filter((a) => a[1] > 0);
+
+  while (deudores.length && acreedores.length) {
+    ordenar(deudores);
+    ordenar(acreedores);
+    const [deudor, acreedor] = [deudores[0], acreedores[0]];
+    const monto = Math.min(deudor[1], acreedor[1]);
+    transferencias.push({ deudor: deudor[0], acreedor: acreedor[0], monto });
+    deudor[1] -= monto;
+    acreedor[1] -= monto;
+    deudores = deudores.filter((d) => d[1] > 0);
+    acreedores = acreedores.filter((a) => a[1] > 0);
+  }
+  return transferencias;
+}
+
+// Regla 6: los pagos ya hechos se descuentan en el orden en que se hicieron. Si
+// un pago calza con una transferencia pendiente (mismas personas y monto igual o
+// menor), se le resta; si no, se recalcula sobre los saldos que quedan. Así,
+// marcar una transferencia nunca cambia las demás.
+// personas: [{ nombre, balance }] (balance = pagó − su parte), en el orden del grupo.
+// pagos: [{ deudor, acreedor, monto }].
+export function transferenciasPendientes(personas, pagos = []) {
+  const orden = personas.map((p) => p.nombre);
+  const saldos = new Map(personas.map((p) => [p.nombre, p.balance]));
+  let pendientes = transferenciasMinimas(saldos, orden);
+  for (const pago of pagos) {
+    saldos.set(pago.deudor, saldos.get(pago.deudor) + pago.monto);
+    saldos.set(pago.acreedor, saldos.get(pago.acreedor) - pago.monto);
+    const calza = pendientes.find((t) => t.deudor === pago.deudor && t.acreedor === pago.acreedor);
+    if (calza && calza.monto >= pago.monto) {
+      calza.monto -= pago.monto;
+      if (!calza.monto) pendientes = pendientes.filter((t) => t !== calza);
+    } else {
+      pendientes = transferenciasMinimas(saldos, orden);
+    }
+  }
+  return pendientes;
+}
+
+// Lo hecho y lo pendiente agrupado por quien transfiere: [[deudor, filas]].
+// Fila: { deudor, acreedor, monto, hecha, pago } (pago: posición en `pagos`, o
+// null si está pendiente). El orden no cambia al marcar: sigue las transferencias
+// sin pagos (las de siempre) y, para lo demás, el orden del grupo.
+export function filasPorDeudor(personas, pagos, pendientes) {
+  const orden = personas.map((p) => p.nombre);
+  const posicion = new Map(orden.map((nombre, i) => [nombre, i]));
+  const base = transferenciasMinimas(new Map(personas.map((p) => [p.nombre, p.balance])), orden);
+  const par = (f) => `${f.deudor}\u001f${f.acreedor}`;
+  const lugarPar = new Map(base.map((t, i) => [par(t), i]));
+  const lugarDeudor = new Map();
+  base.forEach((t) => {
+    if (!lugarDeudor.has(t.deudor)) lugarDeudor.set(t.deudor, lugarDeudor.size);
+  });
+
+  const filas = [
+    ...pagos.map((p, i) => ({ deudor: p.deudor, acreedor: p.acreedor, monto: p.monto, hecha: true, pago: i })),
+    ...pendientes.map((t) => ({ ...t, hecha: false, pago: null }))
+  ];
+  const lugarFila = (f) => lugarPar.get(par(f)) ?? base.length + posicion.get(f.acreedor);
+  // sort es estable: los pagos quedan en el orden en que se hicieron.
+  filas.sort((a, b) => lugarFila(a) - lugarFila(b) || Number(b.hecha) - Number(a.hecha));
+
+  const grupos = new Map();
+  filas.forEach((f) => {
+    if (!grupos.has(f.deudor)) grupos.set(f.deudor, []);
+    grupos.get(f.deudor).push(f);
+  });
+  const lugarGrupo = (deudor) => lugarDeudor.get(deudor) ?? base.length + posicion.get(deudor);
+  return [...grupos.entries()].sort((a, b) => lugarGrupo(a[0]) - lugarGrupo(b[0]));
 }

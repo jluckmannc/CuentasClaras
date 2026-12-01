@@ -68,18 +68,9 @@ function rectanguloRedondo(ctx, x, y, ancho, alto, radio) {
   ctx.roundRect ? ctx.roundRect(x, y, ancho, alto, radio) : ctx.rect(x, y, ancho, alto);
 }
 
-function agruparPorDeudor(transferencias) {
-  const grupos = new Map();
-  transferencias.forEach((t) => {
-    if (!grupos.has(t.deudor)) grupos.set(t.deudor, []);
-    grupos.get(t.deudor).push(t);
-  });
-  return [...grupos.entries()];
-}
-
 // Recorre el diseño completo. Si `ctx` dibuja, pinta; siempre devuelve el alto.
 function componer(ctx, datos, imagenLogo, dibujar) {
-  const { transferencias, hechas, notas, total, fecha, claveDe } = datos;
+  const { filas: grupos, notas, total, fecha } = datos;
   let y = MARGEN + RELLENO;
 
   // Encabezado: logo, nombre y fecha
@@ -113,7 +104,6 @@ function componer(ctx, datos, imagenLogo, dibujar) {
     ctx.fillRect(X0, posicion, CONTENIDO, 2);
   };
 
-  const grupos = agruparPorDeudor(transferencias);
   if (!grupos.length) {
     if (dibujar) {
       ctx.fillStyle = COLOR.texto;
@@ -128,7 +118,7 @@ function componer(ctx, datos, imagenLogo, dibujar) {
     linea(y);
     grupos.forEach(([deudor, pagos]) => {
       y += 32;
-      const todasHechas = pagos.every((t) => hechas.has(claveDe(t)));
+      const todasHechas = pagos.every((t) => t.hecha);
       if (dibujar) {
         ctx.font = fuente(600, 36);
         ctx.fillStyle = todasHechas ? COLOR.gris : COLOR.texto;
@@ -137,7 +127,7 @@ function componer(ctx, datos, imagenLogo, dibujar) {
       y += 54;
 
       pagos.forEach((t) => {
-        const hecha = hechas.has(claveDe(t));
+        const { hecha } = t;
         if (dibujar) {
           const monto = formatearPesos(t.monto);
           ctx.font = fuente(600, 36);
@@ -215,7 +205,7 @@ function componer(ctx, datos, imagenLogo, dibujar) {
   return y + RELLENO + MARGEN;
 }
 
-// datos: { transferencias, hechas: Set, claveDe, notas, total }
+// datos: { filas: [[deudor, filas]] (ver filasPorDeudor en calculos.js), notas, total }
 // Devuelve un File PNG.
 export async function crearImagen(datos) {
   await prepararFuentes();
