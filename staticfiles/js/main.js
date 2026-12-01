@@ -1,9 +1,9 @@
 // main.js
 // Punto de entrada del wizard /organizar-gastos/.
 import { initWizard, irAPaso, irAPasoPermitido } from './wizard.js';
-import { initPasoParticipantes, mostrarPasoParticipantes } from './pasoParticipantes.js';
-import { initPasoGastos, mostrarPasoGastos } from './pasoGastos.js';
-import { initPasoReparto, mostrarPasoReparto, repartoEsValido } from './pasoReparto.js';
+import { initPasoParticipantes, mostrarPasoParticipantes, puedeSalirDeParticipantes } from './pasoParticipantes.js';
+import { initPasoGastos, mostrarPasoGastos, puedeSalirDeGastos } from './pasoGastos.js';
+import { initPasoReparto, mostrarPasoReparto, repartoEsValido, puedeSalirDeReparto } from './pasoReparto.js';
 import { initPasoResultado, mostrarPasoResultado } from './pasoResultado.js';
 import { initCalculadora } from './calculadora.js';
 import { initAutoguardado, programarGuardado } from './autoguardado.js';
@@ -27,6 +27,12 @@ initWizard({
     3: conGuardado(mostrarPasoReparto),
     4: conGuardado(mostrarPasoResultado)
   },
-  validarResultado: repartoEsValido
+  validarResultado: repartoEsValido,
+  // Los mismos avisos de Continuar, también al avanzar con la barra de pasos.
+  antesDeAvanzar: {
+    1: puedeSalirDeParticipantes,
+    2: puedeSalirDeGastos,
+    3: puedeSalirDeReparto
+  }
 });
 initAutoguardado();

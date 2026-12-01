@@ -218,9 +218,23 @@ export function entrarPaso(seccion, direccion) {
   ]);
 }
 
+// Diálogos abiertos y cómo cancelarlos (ver cancelarModalAbierto).
+const modalesAbiertos = new Map();
+
+// Cancela el diálogo abierto (como si se tocara Cancelar). Devuelve si había uno.
+// La usa wizard.js: Atrás del navegador (o del celular) cierra el diálogo en vez
+// de cambiar de paso, y ningún diálogo queda abierto sobre otro paso.
+export function cancelarModalAbierto() {
+  const abiertos = [...modalesAbiertos.values()];
+  abiertos.forEach((cancelar) => cancelar());
+  return abiertos.length > 0;
+}
+
 // Diálogos: el fondo oscuro se funde y la tarjeta aparece creciendo un poco.
-export function abrirModal(fondo, tarjeta) {
+// `alCancelar` cierra el diálogo sin hacer nada (lo usa cancelarModalAbierto).
+export function abrirModal(fondo, tarjeta, { alCancelar } = {}) {
   if (!fondo) return Promise.resolve();
+  if (alCancelar) modalesAbiertos.set(fondo, alCancelar);
   cancelarAnimaciones(fondo);
   fondo.dataset.cerrando = '';
   fondo.classList.remove('hidden');
@@ -232,6 +246,7 @@ export function abrirModal(fondo, tarjeta) {
 }
 
 export async function cerrarModal(fondo, tarjeta) {
+  modalesAbiertos.delete(fondo);
   if (!fondo || fondo.classList.contains('hidden')) return;
   cancelarAnimaciones(fondo);
   const turno = String(Date.now() + Math.random());

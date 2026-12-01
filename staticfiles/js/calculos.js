@@ -9,16 +9,21 @@
 // 3. Topes: quien tiene tope paga como máximo ese monto. Lo que le falta lo cubren,
 //    en partes iguales por persona (contando cupos), quienes se eligieron para
 //    cubrirlo; si no se eligió a nadie, todos los demás que tienen gastos.
+//    También se puede repartir "según lo compartido": lo que falta de cada gasto lo
+//    cubren quienes compartieron ese gasto con la persona que tiene tope.
 // 4. Todo se trabaja en pesos enteros con aritmética exacta. Lo que le toca a
 //    cada uno en todos los gastos se suma como fracción exacta y se redondea una
 //    sola vez al final (método del resto mayor; empate: el que va primero). Así
 //    nadie queda a $1 o más del monto exacto y las sumas cuadran. El detalle por
 //    gasto se redondea gasto a gasto y puede diferir en algunos pesos del total.
 //
+// Al final están las transferencias del paso 4 (reglas 5 y 6 de calculators.py):
+// lo pendiente se recalcula aquí al marcar una transferencia como hecha.
+//
 // El backend replica exactamente estas reglas en
 // applications/balances/calculators.py y es quien calcula el resultado final
 // (paso 4). Si cambias una regla aquí, cámbiala allá y agrega el caso a
-// applications/balances/casos_reparto.json (lo usan las pruebas).
+// applications/balances/casos_reparto.json o casos_pagos.json (los usan las pruebas).
 
 export const PROPINAS_SUGERIDAS = [5, 10, 15, 20];
 export const PROPINA_PREDETERMINADA = 10;
@@ -100,14 +105,14 @@ const mcm = (a, b) => (a / mcd(a, b)) * b;
 // la parte exacta en un gasto es monto * cupos / suma_cupos.
 export function calcularCuotas(participantes, gastos) {
   const personas = new Map(
-    participantes.map((p) => [p.nombre, { nombre: p.nombre, cupos: cuposDe(p), base: 0, peso: 0n, detalle: [] }])
+    participantes.map((p) => [p.nombre, { nombre: p.nombre, cupos: cuposDe(p), base: 0, peso: 0n, pesosGasto: [], detalle: [] }])
   );
 
   const divisiones = gastos.map((gasto, indice) => {
     const partes = dividirGasto(gasto, participantes);
     partes.forEach(({ nombre }) => {
       if (!personas.has(nombre)) {
-        personas.set(nombre, { nombre, cupos: 1, base: 0, peso: 0n, detalle: [] });
+        personas.set(nombre, { nombre, cupos: 1, base: 0, peso: 0n, pesosGasto: [], detalle: [] });
       }
     });
     const sumaCupos = BigInt(partes.reduce((suma, parte) => suma + parte.cupos, 0));
@@ -119,7 +124,9 @@ export function calcularCuotas(participantes, gastos) {
     const monto = BigInt(totalDe(gasto));
     partes.forEach((parte) => {
       const persona = personas.get(parte.nombre);
-      persona.peso += monto * BigInt(parte.cupos) * (comun / sumaCupos);
+      const parteExacta = monto * BigInt(parte.cupos) * (comun / sumaCupos);
+      persona.peso += parteExacta;
+      persona.pesosGasto.push({ indice, peso: parteExacta });
       persona.detalle.push({ indice, gasto: gasto.expense_name, monto: parte.monto });
     });
   });
@@ -130,17 +137,22 @@ export function calcularCuotas(participantes, gastos) {
   repartirEntero(total, lista.map((p) => p.peso)).forEach((monto, i) => {
     lista[i].base = monto;
   });
-  return { total, personas: lista };
+  const participantesPorGasto = divisiones.map(({ partes }) => partes.map((parte) => parte.nombre));
+  return { total, personas: lista, participantesPorGasto };
 }
 
 // Aplica los topes sobre las cuotas base. Quien tiene tope menor a su parte
-// queda fijo en su tope; lo que le falta se reparte en partes iguales por
-// persona (contando cupos) entre quienes lo cubren: los elegidos en
-// `cubren[nombre]` o, si no hay elección, todos los demás que tienen gastos.
+// queda fijo en su tope; lo que le falta se reparte entre quienes lo cubren
+// (los elegidos en `cubren[nombre]` o, si no hay elección, todos los demás que
+// tienen gastos): en partes iguales por persona (contando cupos) o, si
+// forma[nombre] === 'compartido', según los gastos que compartieron con ella:
+// lo que falta se divide entre sus gastos (según lo que le tocaba en cada uno) y
+// lo de cada gasto lo cubren, por igual, quienes lo compartieron con ella. Lo de
+// un gasto que nadie compartió con ella va a todos los que cubren, por igual.
 // Si al cubrir alguien supera su propio tope, queda fijo y su exceso lo cubren
 // sus propios cubridores. Mismo algoritmo y mismo orden que
 // calculators._aplicar_topes, para que los montos sean idénticos.
-export function aplicarTopes(personas, topes = {}, cubren = {}) {
+export function aplicarTopes(personas, topes = {}, cubren = {}, forma = {}, participantesPorGasto = []) {
   const topeDe = (p) => {
     const tope = topes[p.nombre];
     return tope === undefined || tope === null ? null : Math.round(Number(tope) || 0);
@@ -165,6 +177,25 @@ export function aplicarTopes(personas, topes = {}, cubren = {}) {
       const disponibles = personas.filter(
         (q) => q !== p && !fijados.has(q.nombre) && (elegidos ? elegidos.has(q.nombre) : q.base > 0)
       );
+      const sumar = (lista, monto) =>
+        repartirEntero(monto, lista.map((q) => q.cupos ?? 1)).forEach((parte, i) => {
+          cuota.set(lista[i].nombre, cuota.get(lista[i].nombre) + parte);
+        });
+
+      let porCubrir = falta;
+      if (forma[p.nombre] === 'compartido' && p.pesosGasto?.length) {
+        porCubrir = 0;
+        const partes = repartirEntero(falta, p.pesosGasto.map((g) => g.peso));
+        p.pesosGasto.forEach(({ indice }, i) => {
+          if (!partes[i]) return;
+          const enElGasto = new Set(participantesPorGasto[indice] || []);
+          const quienes = disponibles.filter((q) => enElGasto.has(q.nombre));
+          if (!quienes.length) porCubrir += partes[i];
+          else sumar(quienes, partes[i]);
+        });
+        if (!porCubrir) continue;
+      }
+
       if (!disponibles.length) {
         return {
           valido: false,
@@ -172,10 +203,7 @@ export function aplicarTopes(personas, topes = {}, cubren = {}) {
           personas: personas.map((q) => ({ ...q, monto: q.base, delta: 0, tope: topes[q.nombre] ?? null, conTope: false }))
         };
       }
-      repartirEntero(falta, disponibles.map((q) => q.cupos ?? 1)).forEach((monto, i) => {
-        const nombre = disponibles[i].nombre;
-        cuota.set(nombre, cuota.get(nombre) + monto);
-      });
+      sumar(disponibles, porCubrir);
     }
   }
 
@@ -195,8 +223,104 @@ export function aplicarTopes(personas, topes = {}, cubren = {}) {
   };
 }
 
-export function calcularReparto({ participantes, gastos, topes = {}, cubren = {} }) {
-  const { total, personas } = calcularCuotas(participantes, gastos);
-  const resultado = aplicarTopes(personas, topes, cubren);
+export function calcularReparto({ participantes, gastos, topes = {}, cubren = {}, forma = {} }) {
+  const { total, personas, participantesPorGasto } = calcularCuotas(participantes, gastos);
+  const resultado = aplicarTopes(personas, topes, cubren, forma, participantesPorGasto);
   return { total, ...resultado };
+}
+
+// --- Transferencias del paso 4 ----------------------------------------------------
+// Replica calcular_transferencias y filas_por_deudor de calculators.py (reglas 5
+// y 6), para que el paso 4 recalcule lo pendiente al instante al marcar una
+// transferencia. Casos compartidos: applications/balances/casos_pagos.json.
+
+// Regla 5: primero se emparejan deudas y créditos del mismo monto; luego se cruza
+// la deuda más grande con el crédito más grande (desempate: orden del grupo).
+function transferenciasMinimas(saldos, orden) {
+  const posicion = new Map(orden.map((nombre, i) => [nombre, i]));
+  const ordenar = (lista) => lista.sort((a, b) => b[1] - a[1] || posicion.get(a[0]) - posicion.get(b[0]));
+  let deudores = orden.filter((nombre) => saldos.get(nombre) < 0).map((nombre) => [nombre, -saldos.get(nombre)]);
+  let acreedores = orden.filter((nombre) => saldos.get(nombre) > 0).map((nombre) => [nombre, saldos.get(nombre)]);
+  const transferencias = [];
+
+  ordenar(deudores);
+  ordenar(acreedores);
+  for (const deudor of deudores) {
+    const igual = acreedores.find((acreedor) => acreedor[1] === deudor[1] && acreedor[1] > 0);
+    if (!igual) continue;
+    transferencias.push({ deudor: deudor[0], acreedor: igual[0], monto: deudor[1] });
+    igual[1] = 0;
+    deudor[1] = 0;
+  }
+  deudores = deudores.filter((d) => d[1] > 0);
+  acreedores = acreedores.filter((a) => a[1] > 0);
+
+  while (deudores.length && acreedores.length) {
+    ordenar(deudores);
+    ordenar(acreedores);
+    const [deudor, acreedor] = [deudores[0], acreedores[0]];
+    const monto = Math.min(deudor[1], acreedor[1]);
+    transferencias.push({ deudor: deudor[0], acreedor: acreedor[0], monto });
+    deudor[1] -= monto;
+    acreedor[1] -= monto;
+    deudores = deudores.filter((d) => d[1] > 0);
+    acreedores = acreedores.filter((a) => a[1] > 0);
+  }
+  return transferencias;
+}
+
+// Regla 6: los pagos ya hechos se descuentan en el orden en que se hicieron. Si
+// un pago calza con una transferencia pendiente (mismas personas y monto igual o
+// menor), se le resta; si no, se recalcula sobre los saldos que quedan. Así,
+// marcar una transferencia nunca cambia las demás.
+// personas: [{ nombre, balance }] (balance = pagó − su parte), en el orden del grupo.
+// pagos: [{ deudor, acreedor, monto }].
+export function transferenciasPendientes(personas, pagos = []) {
+  const orden = personas.map((p) => p.nombre);
+  const saldos = new Map(personas.map((p) => [p.nombre, p.balance]));
+  let pendientes = transferenciasMinimas(saldos, orden);
+  for (const pago of pagos) {
+    saldos.set(pago.deudor, saldos.get(pago.deudor) + pago.monto);
+    saldos.set(pago.acreedor, saldos.get(pago.acreedor) - pago.monto);
+    const calza = pendientes.find((t) => t.deudor === pago.deudor && t.acreedor === pago.acreedor);
+    if (calza && calza.monto >= pago.monto) {
+      calza.monto -= pago.monto;
+      if (!calza.monto) pendientes = pendientes.filter((t) => t !== calza);
+    } else {
+      pendientes = transferenciasMinimas(saldos, orden);
+    }
+  }
+  return pendientes;
+}
+
+// Lo hecho y lo pendiente agrupado por quien transfiere: [[deudor, filas]].
+// Fila: { deudor, acreedor, monto, hecha, pago } (pago: posición en `pagos`, o
+// null si está pendiente). El orden no cambia al marcar: sigue las transferencias
+// sin pagos (las de siempre) y, para lo demás, el orden del grupo.
+export function filasPorDeudor(personas, pagos, pendientes) {
+  const orden = personas.map((p) => p.nombre);
+  const posicion = new Map(orden.map((nombre, i) => [nombre, i]));
+  const base = transferenciasMinimas(new Map(personas.map((p) => [p.nombre, p.balance])), orden);
+  const par = (f) => `${f.deudor}\u001f${f.acreedor}`;
+  const lugarPar = new Map(base.map((t, i) => [par(t), i]));
+  const lugarDeudor = new Map();
+  base.forEach((t) => {
+    if (!lugarDeudor.has(t.deudor)) lugarDeudor.set(t.deudor, lugarDeudor.size);
+  });
+
+  const filas = [
+    ...pagos.map((p, i) => ({ deudor: p.deudor, acreedor: p.acreedor, monto: p.monto, hecha: true, pago: i })),
+    ...pendientes.map((t) => ({ ...t, hecha: false, pago: null }))
+  ];
+  const lugarFila = (f) => lugarPar.get(par(f)) ?? base.length + posicion.get(f.acreedor);
+  // sort es estable: los pagos quedan en el orden en que se hicieron.
+  filas.sort((a, b) => lugarFila(a) - lugarFila(b) || Number(b.hecha) - Number(a.hecha));
+
+  const grupos = new Map();
+  filas.forEach((f) => {
+    if (!grupos.has(f.deudor)) grupos.set(f.deudor, []);
+    grupos.get(f.deudor).push(f);
+  });
+  const lugarGrupo = (deudor) => lugarDeudor.get(deudor) ?? base.length + posicion.get(deudor);
+  return [...grupos.entries()].sort((a, b) => lugarGrupo(a[0]) - lugarGrupo(b[0]));
 }

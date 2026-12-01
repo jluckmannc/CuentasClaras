@@ -1,0 +1,684 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Poppins: los pesos que usa el sitio (400, 500, 600, 700), desde static/fonts. */
+@font-face {
+  font-family: 'Poppins';
+  src: url("/static/fonts/Poppins/Poppins-Regular.093ee89be9ed.ttf") format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Poppins';
+  src: url("/static/fonts/Poppins/Poppins-Medium.bf59c687bc6d.ttf") format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Poppins';
+  src: url("/static/fonts/Poppins/Poppins-SemiBold.6f1520d10720.ttf") format('truetype');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Poppins';
+  src: url("/static/fonts/Poppins/Poppins-Bold.08c20a487911.ttf") format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+
+/* Ocultar scrollbars feos */
+.scrollbar-hide {
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;  /* Firefox */
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+}
+
+.wizard-connector::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  width: 0%; /* Inicialmente invisible */
+  background-color: #0077ff; /* Color azul primario */
+  transition: width 0.6s linear;
+}
+
+/* ======================================================================== */
+/* Componentes del wizard (/organizar-gastos/)                               */
+/* Prefijo cc- para distinguirlos de las utilidades de Tailwind.             */
+/* ======================================================================== */
+@layer components {
+  /* Barra superior: enlaces, con la página actual marcada */
+  .cc-nav-link {
+    @apply rounded-md px-3 py-2 text-sm font-medium text-white/85 transition-colors duration-200 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60;
+  }
+  .cc-nav-link[aria-current='page'] {
+    @apply bg-white/10 text-white;
+  }
+
+  /* Tarjetas y formularios */
+  .cc-tarjeta {
+    @apply w-full rounded-2xl bg-white p-5 shadow-lg sm:p-8;
+  }
+  /* Títulos de cada paso: misma jerarquía en todo el wizard */
+  .cc-titulo-paso {
+    @apply font-title text-xl font-semibold leading-tight tracking-[-0.01em] text-primary-dark md:text-2xl;
+  }
+  .cc-subtitulo-paso {
+    @apply mt-1.5 text-sm leading-relaxed text-neutral-mid;
+  }
+  .cc-etiqueta-campo {
+    @apply mb-1.5 block text-sm font-semibold text-primary-dark;
+  }
+  /* 16px en móvil: con menos, Safari en iPhone hace zoom al tocar el campo. */
+  .cc-input {
+    @apply h-11 w-full rounded-lg border border-neutral-light bg-white px-4 font-input text-base text-primary-dark placeholder:text-neutral-mid/70 focus:outline-none focus:ring-2 focus:ring-primary-dark sm:text-sm;
+  }
+  .cc-input-grupo {
+    @apply flex h-11 w-full rounded-lg border border-neutral-light bg-white focus-within:border-transparent focus-within:ring-2 focus-within:ring-primary-dark;
+  }
+  /* Bloque marcable con error (pagador, participantes): deja aire para el borde */
+  .cc-bloque {
+    @apply -mx-2 rounded-xl px-2 py-1 transition-shadow;
+  }
+  .cc-campo-error {
+    border-color: theme('colors.error.DEFAULT') !important;
+    @apply ring-2 ring-error/25;
+  }
+  .cc-mensaje {
+    @apply min-h-[1.25rem] text-xs text-error opacity-0 transition-opacity duration-200;
+  }
+  .cc-mensaje-visible {
+    @apply opacity-100;
+  }
+
+  /* Botones */
+  /* Todos los botones responden al presionar (se hunden un poco), no al pasar el mouse. */
+  .cc-boton-primario {
+    @apply inline-flex items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-white transition duration-150 hover:bg-primary-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-neutral-light disabled:text-neutral-mid disabled:active:scale-100;
+  }
+  .cc-boton-grande {
+    @apply min-h-[2.75rem] px-6 py-0 text-base;
+  }
+  /* Botón naranjo para avanzar de paso (el mismo en los pasos 1, 2 y 3) */
+  .cc-boton-continuar {
+    @apply inline-flex min-h-[2.75rem] items-center justify-center rounded-lg bg-secondary px-6 text-base font-bold text-white transition duration-150 hover:bg-secondary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 focus-visible:ring-offset-2 active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-neutral-light disabled:text-neutral-mid disabled:active:scale-100;
+  }
+  .cc-boton-peligro {
+    @apply bg-error hover:bg-error/90;
+  }
+  .cc-boton-secundario {
+    @apply inline-flex items-center justify-center rounded-lg border border-neutral-light bg-white px-5 py-2.5 text-sm font-medium text-primary-dark transition duration-150 hover:border-primary/30 hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.97];
+  }
+  .cc-boton-chico {
+    @apply inline-flex min-h-[2.25rem] items-center justify-center rounded-full border border-neutral-light bg-white px-4 text-xs font-medium text-primary-dark transition duration-150 hover:border-primary/30 hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.97] sm:min-h-[2rem];
+  }
+  .cc-boton-chico-peligro {
+    @apply hover:border-error/30 hover:bg-error-light hover:text-error;
+  }
+  .cc-link {
+    @apply font-semibold text-primary underline-offset-2 hover:underline focus:outline-none focus-visible:underline;
+  }
+  /* Enlaces de texto chico: agranda el área que se puede tocar sin mover el diseño. */
+  .cc-tactil {
+    @apply -mx-1.5 -my-2 px-1.5 py-2;
+  }
+  .cc-volver {
+    @apply mb-3 mt-1 flex items-center gap-2 self-start py-2 pr-2 text-sm text-primary-dark hover:underline;
+  }
+
+  /* Casilla "marcar a todos" (paso 2): vacía, con guion o con ticket */
+  .cc-casilla-todos {
+    @apply -my-2 -mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition duration-150 hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-90;
+  }
+  .cc-casilla {
+    @apply flex h-5 w-5 items-center justify-center rounded-md border-2 border-neutral-mid/50 bg-white text-white transition-colors duration-150;
+  }
+  .cc-casilla-todos[data-estado='todos'] .cc-casilla,
+  .cc-casilla-todos[data-estado='algunos'] .cc-casilla {
+    @apply border-primary-dark bg-primary-dark;
+  }
+
+  /* Chips seleccionables (pagador, participantes, propina, tope) */
+  .cc-chip {
+    @apply inline-flex min-h-[2.25rem] items-center gap-1.5 whitespace-nowrap rounded-full border border-neutral-light bg-white px-3.5 text-sm font-medium text-primary-dark transition duration-150 hover:border-primary/30 hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.97] sm:min-h-[2rem] sm:text-[13px];
+  }
+  .cc-chip[aria-pressed='true'],
+  .cc-chip[aria-checked='true'] {
+    @apply border-primary-dark bg-primary-dark text-white hover:border-primary-dark hover:bg-primary-dark;
+  }
+  .cc-chip-extra {
+    @apply rounded-full bg-primary-light px-1.5 text-[11px] font-semibold leading-5 text-primary-dark;
+  }
+  .cc-chip[aria-pressed='true'] .cc-chip-extra {
+    @apply bg-white/20 text-white;
+  }
+
+  /* Paso 1: personas del grupo */
+  .cc-persona {
+    @apply flex max-w-full items-center rounded-full bg-neutral-light pr-1 text-xs font-medium text-primary-dark transition-colors duration-150 md:text-sm;
+  }
+  .cc-persona-nombre {
+    @apply flex min-w-0 items-center gap-1.5 self-stretch rounded-l-full py-1 pl-3 pr-1.5 text-left transition-transform duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 active:scale-[0.97];
+  }
+  .cc-persona-activa {
+    @apply bg-primary-dark text-white;
+  }
+  .cc-persona-activa .cc-persona-cupos {
+    @apply text-primary-dark;
+  }
+  .cc-persona-activa .cc-persona-quitar {
+    @apply text-white/70 hover:bg-white/15 hover:text-white;
+  }
+  .cc-persona-cupos {
+    @apply inline-flex shrink-0 items-center gap-0.5 rounded-full bg-white px-1.5 text-[11px] font-semibold leading-5;
+  }
+  .cc-persona-quitar {
+    @apply my-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-neutral-mid transition-colors hover:bg-white hover:text-primary-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark;
+  }
+  .cc-stepper {
+    @apply flex h-9 w-9 items-center justify-center rounded-full border border-neutral-light bg-white text-lg leading-none text-primary-dark transition-colors hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white sm:h-8 sm:w-8;
+  }
+
+  /* Paso 2: tarjetas de gasto */
+  .cc-form-editando {
+    @apply ring-2 ring-primary/50;
+  }
+  .cc-gasto {
+    @apply rounded-2xl bg-white shadow-md transition-shadow duration-300;
+  }
+  .cc-gasto-editando {
+    @apply ring-2 ring-primary/50;
+  }
+  .cc-gasto-resaltado {
+    @apply ring-2 ring-primary/40;
+  }
+  .cc-gasto-cabecera {
+    @apply flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:px-5;
+  }
+  .cc-gasto-detalle {
+    @apply border-t border-neutral-light px-4 pb-4 pt-3 text-sm text-primary-dark sm:px-5;
+  }
+
+  /* Paso 3: filas por persona */
+  .cc-fila-cabecera {
+    @apply flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-primary-light/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 disabled:cursor-default disabled:hover:bg-transparent sm:px-8;
+  }
+  .cc-fila-detalle {
+    @apply bg-primary-light/50 px-5 pb-4 pt-2 text-sm sm:px-8;
+  }
+  .cc-etiqueta {
+    @apply rounded-full bg-secondary/15 px-2 py-0.5 text-[11px] font-semibold text-primary-dark;
+  }
+  .cc-pastilla {
+    @apply inline-flex items-center rounded-full border border-neutral-light bg-white px-3 py-1 text-xs font-medium text-primary-dark;
+  }
+  .cc-pastilla-acento {
+    @apply border-secondary/30 bg-secondary/10;
+  }
+
+  /* Paso 3: opciones con título y una línea de detalle (¿Cómo se reparte?) */
+  .cc-opcion {
+    @apply flex w-full items-start gap-3 rounded-xl border border-neutral-light bg-white px-3.5 py-2.5 text-left transition duration-150 hover:border-primary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99];
+  }
+  .cc-opcion[aria-checked='true'] {
+    @apply border-primary-dark ring-1 ring-primary-dark;
+  }
+  .cc-opcion-marca {
+    @apply mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-neutral-mid/50 transition-colors duration-150;
+  }
+  .cc-opcion[aria-checked='true'] .cc-opcion-marca {
+    @apply border-primary-dark;
+  }
+  .cc-opcion-punto {
+    @apply h-2 w-2 scale-0 rounded-full bg-primary-dark transition-transform duration-150;
+  }
+  .cc-opcion[aria-checked='true'] .cc-opcion-punto {
+    @apply scale-100;
+  }
+
+  /* Paso 4: transferencias que se marcan como hechas */
+  .cc-transferencia {
+    @apply -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left transition duration-150 hover:bg-primary-light/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.985] active:bg-primary-light;
+  }
+  .cc-transferencia-marca {
+    @apply flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 border-neutral-mid/40 bg-white text-white;
+    transition: background-color 200ms, border-color 200ms;
+  }
+  /* El ticket se dibuja al marcar (y se borra al desmarcar). */
+  .cc-transferencia-marca path {
+    stroke-dasharray: 15;
+    stroke-dashoffset: 15;
+    transition: stroke-dashoffset 220ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .cc-transferencia[aria-pressed='true'] .cc-transferencia-marca {
+    @apply border-primary-dark bg-primary-dark;
+  }
+  .cc-transferencia[aria-pressed='true'] .cc-transferencia-marca path {
+    stroke-dashoffset: 0;
+    transition-delay: 90ms;
+  }
+  /* Tachado que se traza de izquierda a derecha (text-decoration no se puede animar). */
+  .cc-tachado {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-repeat: no-repeat;
+    background-position: 0 58%;
+    background-size: 0% 1.5px;
+    transition: background-size 320ms cubic-bezier(0.32, 0.72, 0, 1), color 200ms;
+  }
+  .cc-transferencia[aria-pressed='true'] .cc-tachado {
+    background-size: 100% 1.5px;
+  }
+  .cc-transferencia[aria-pressed='true'] .cc-tachado,
+  .cc-transferencia[aria-pressed='true'] .cc-tachado * {
+    @apply text-neutral-mid;
+  }
+  .cc-deudor {
+    @apply truncate text-[15px] font-semibold text-primary-dark transition-colors duration-200;
+  }
+  .cc-deudor-listo {
+    @apply text-neutral-mid;
+  }
+
+  /* Pasos 3 y 4: barra de acciones. Pegada abajo mientras se recorre la lista
+     (con material translúcido y sombra); al final, parte de la tarjeta.
+     El JS está en barraFlotante() de ui.js. */
+  .cc-barra-acciones {
+    @apply sticky bottom-0 z-10 -mx-5 -mb-5 mt-5 flex items-center gap-2 rounded-b-2xl border-t border-neutral-light bg-white px-5 pb-5 pt-4 sm:-mx-8 sm:-mb-8 sm:px-8 sm:pb-8 sm:pt-5;
+    transition: box-shadow 200ms, background-color 200ms, padding 200ms;
+  }
+  .cc-barra-flotando {
+    @apply bg-white/90 pb-3 pt-3 shadow-[0_-10px_30px_-14px_rgba(10,37,64,0.35)] sm:pb-4 sm:pt-4;
+    -webkit-backdrop-filter: saturate(180%) blur(16px);
+    backdrop-filter: saturate(180%) blur(16px);
+  }
+  .cc-boton-icono {
+    @apply inline-flex h-11 min-w-[3.75rem] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-neutral-light bg-white px-2 text-[11px] font-medium leading-none text-primary-dark transition duration-150 hover:border-primary/30 hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.95] disabled:cursor-wait disabled:opacity-70 sm:min-w-[4.25rem];
+  }
+  /* Mientras se escribe en un campo de la tarjeta, la barra se queda en su lugar. */
+  .cc-barra-quieta {
+    @apply relative;
+  }
+  /* Con la barra flotando, el aviso inferior sube para no taparla. */
+  body:has(section:not(.hidden) .cc-barra-flotando) .cc-aviso {
+    bottom: 5.5rem;
+  }
+
+  /* Barra de avance del paso 4 */
+  .cc-progreso {
+    @apply h-1.5 w-full overflow-hidden rounded-full bg-neutral-light;
+  }
+  .cc-progreso-barra {
+    @apply h-full w-0 rounded-full bg-primary-dark;
+    transition: width 500ms cubic-bezier(0.32, 0.72, 0, 1), background-color 300ms;
+  }
+  .cc-progreso-completo .cc-progreso-barra {
+    @apply bg-accent-success;
+  }
+  /* Círculo con ticket (todo pagado, nadie debe) */
+  .cc-insignia {
+    @apply flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-success text-white;
+  }
+
+  /* Esqueleto mientras se calcula */
+  .cc-esqueleto {
+    @apply rounded-full bg-neutral-light/70;
+    animation: cc-pulso 1.4s ease-in-out infinite;
+  }
+  @keyframes cc-pulso {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+  }
+
+  /* Botón ocupado (preparando el PDF o la imagen) */
+  .cc-girando {
+    @apply inline-block h-4 w-4 shrink-0 rounded-full border-2 border-current border-r-transparent;
+    animation: cc-giro 700ms linear infinite;
+  }
+  @keyframes cc-giro {
+    to { transform: rotate(360deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cc-esqueleto,
+    .cc-girando {
+      animation-duration: 2.4s;
+    }
+    .cc-tachado,
+    .cc-progreso-barra,
+    .cc-transferencia-marca path {
+      transition-duration: 0ms;
+    }
+  }
+
+  /* Aviso inferior */
+  .cc-aviso {
+    @apply fixed bottom-6 left-1/2 z-[70] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 translate-y-2 items-center gap-4 rounded-xl bg-primary-dark px-4 py-3 text-sm text-white opacity-0 shadow-lg transition-all duration-200;
+  }
+  .cc-aviso-visible {
+    @apply translate-y-0 opacity-100;
+  }
+}
+
+/* En móvil, desde el paso 2 el indicador de pasos se compacta para que el
+   contenido aparezca antes en pantalla. */
+@media (max-width: 639px) {
+  body.wizard-compact-header #wizard-shell {
+    padding-top: 1.25rem;
+  }
+  body.wizard-compact-header #wizard-progress {
+    margin-bottom: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-aviso,
+  .cc-chip,
+  .cc-gasto {
+    transition: none;
+  }
+}
+
+/* ======================================================================== */
+/* Inicio y "Sobre el proyecto" (home.html, about.html; inicio.js, aparecer.js) */
+/* Sin adornos de plantilla: los ejemplos son piezas reales de la app.       */
+/* ======================================================================== */
+@layer components {
+  .cc-boton-portada {
+    @apply min-h-[3.25rem] rounded-xl px-7 text-lg;
+  }
+  .cc-retomar-inicio {
+    @apply -mx-2 flex flex-wrap items-baseline gap-x-1.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40;
+  }
+  /* Tarjeta de ejemplo del resultado: se ve como el paso 4 */
+  .cc-ejemplo {
+    @apply shadow-[0_24px_48px_-20px_rgba(10,37,64,0.35)] sm:p-8;
+  }
+
+  /* Nota "a mano" bajo la tarjeta, con una flecha que se dibuja hacia ella */
+  .cc-nota {
+    @apply mt-4 flex items-end justify-end gap-1 pr-2 text-right text-sm leading-snug text-primary-dark/80;
+  }
+  .cc-nota > span {
+    @apply max-w-[15rem] -rotate-1;
+  }
+  .cc-nota-flecha {
+    @apply -mb-1 h-11 w-12 shrink-0;
+    fill: none;
+    stroke: theme('colors.secondary.DEFAULT');
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .cc-nota-flecha path {
+    stroke-dasharray: 60;
+    stroke-dashoffset: 0;
+  }
+
+  /* Títulos de sección: alineados a la izquierda, como el resto de la app */
+  .cc-titulo-seccion {
+    @apply font-title text-2xl font-bold tracking-[-0.01em] text-primary-dark md:text-4xl;
+  }
+  .cc-subtitulo-seccion {
+    @apply mt-3 max-w-md text-base leading-relaxed text-neutral-mid md:text-lg;
+  }
+
+  /* Cómo funciona: línea de pasos que se llena al bajar (inicio.js) */
+  .cc-linea {
+    @apply relative;
+  }
+  .cc-linea::before,
+  .cc-linea-relleno {
+    @apply absolute left-4 w-0.5 -translate-x-1/2 rounded-full;
+    top: var(--linea-inicio, 1rem);
+  }
+  .cc-linea::before {
+    content: '';
+    @apply bg-neutral-light;
+    height: var(--linea-alto, calc(100% - 2rem));
+  }
+  .cc-linea-relleno {
+    @apply z-[1] bg-primary-dark;
+    height: var(--linea-relleno, 0px);
+  }
+  .cc-linea-paso {
+    @apply relative grid grid-cols-[2rem_minmax(0,1fr)] gap-x-4 pb-10 last:pb-0 md:gap-x-6;
+  }
+  .cc-linea-marca {
+    @apply relative z-[2] flex h-8 w-8 items-center justify-center rounded-full bg-white text-sm font-semibold text-neutral-mid ring-2 ring-inset ring-neutral-light;
+    transition: background-color 300ms, color 300ms, box-shadow 300ms;
+  }
+  .cc-linea-marca svg {
+    @apply hidden;
+  }
+  .cc-paso-activo .cc-linea-marca {
+    @apply bg-primary-dark text-white ring-0;
+    box-shadow: 0 0 0 4px rgba(0, 119, 255, 0.15);
+  }
+  .cc-paso-hecho .cc-linea-marca {
+    box-shadow: none;
+  }
+  .cc-paso-hecho .cc-linea-numero {
+    @apply hidden;
+  }
+  .cc-paso-hecho .cc-linea-marca svg {
+    @apply block;
+  }
+  .cc-linea-titulo {
+    @apply pt-1 text-lg font-semibold text-primary-dark;
+  }
+  .cc-linea-texto {
+    @apply mt-1 max-w-md text-sm leading-relaxed text-neutral-mid md:text-base;
+  }
+  .cc-linea-ejemplo {
+    @apply mt-4 max-w-sm rounded-xl bg-primary-light px-4 py-3 text-sm text-primary-dark;
+  }
+  .cc-linea-fila {
+    @apply flex items-baseline justify-between gap-3 py-1.5 tabular-nums;
+  }
+
+  /* Casos: texto a un lado, la pieza real de la app al otro */
+  .cc-caso {
+    @apply grid gap-5 py-8 md:grid-cols-2 md:items-center md:gap-12 md:py-10;
+  }
+  .cc-caso-titulo {
+    @apply text-lg font-semibold text-primary-dark md:text-xl;
+  }
+  .cc-caso-texto {
+    @apply mt-1 max-w-sm leading-relaxed text-neutral-mid;
+  }
+  .cc-caso-ejemplo {
+    @apply w-full max-w-md rounded-2xl bg-primary-light p-4 sm:p-5 md:justify-self-end;
+  }
+  /* Compartir: formatos (Texto, PDF, Imagen) que se marcan cuando llegan al chat */
+  .cc-formato {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-neutral-light bg-white px-3 py-1.5 text-sm font-medium text-primary-dark;
+    transition: background-color 300ms, border-color 300ms, color 300ms;
+  }
+  .cc-formato svg {
+    @apply h-4 w-4;
+  }
+  .cc-formato-activo {
+    @apply border-primary-dark bg-primary-dark text-white;
+  }
+
+  /* Compartir: celular con el chat del grupo (alto fijo: la fila no cambia de alto) */
+  .cc-telefono {
+    @apply mx-auto w-full max-w-[19rem] rounded-[2.25rem] bg-primary-dark p-2 shadow-[0_30px_60px_-25px_rgba(10,37,64,0.55)] md:mx-0;
+  }
+  .cc-telefono-pantalla {
+    @apply overflow-hidden rounded-[1.8rem] bg-[#e8eff7];
+  }
+  .cc-telefono-cabecera {
+    @apply flex items-center gap-2.5 bg-white px-4 pb-2.5 pt-4;
+  }
+  .cc-chat {
+    @apply flex h-[23rem] flex-col justify-end overflow-hidden px-3 pb-3;
+  }
+  /* Cada mensaje entra estirándose desde alto 0 (los de arriba suben solos) */
+  .cc-msj {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition: grid-template-rows 450ms cubic-bezier(0.32, 0.72, 0, 1), opacity 300ms ease-out;
+  }
+  .cc-msj-oculto {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  .cc-msj-interior {
+    @apply flex min-h-0 overflow-hidden;
+  }
+  .cc-msj-mio .cc-msj-interior {
+    @apply justify-end;
+  }
+  .cc-globo {
+    @apply mt-2 max-w-[86%] rounded-2xl px-3 py-2 text-[12.5px] leading-snug shadow-sm;
+    transition: transform 450ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .cc-msj-oculto .cc-globo {
+    transform: translateY(10px) scale(0.94);
+  }
+  .cc-globo-otro {
+    @apply origin-bottom-left rounded-bl-md bg-white text-primary-dark;
+  }
+  .cc-msj-mio .cc-globo {
+    @apply origin-bottom-right rounded-br-md bg-primary text-white;
+  }
+  .cc-globo-hora {
+    @apply mt-1 flex items-center justify-end gap-1 text-[10px] opacity-70;
+  }
+  .cc-puntos {
+    @apply flex items-center gap-1 py-3;
+  }
+  .cc-puntos span {
+    @apply h-1.5 w-1.5 rounded-full bg-neutral-mid/60;
+    animation: cc-escribe 1s ease-in-out infinite;
+  }
+  .cc-puntos span:nth-child(2) {
+    animation-delay: 150ms;
+  }
+  .cc-puntos span:nth-child(3) {
+    animation-delay: 300ms;
+  }
+  @keyframes cc-escribe {
+    0%, 60%, 100% { transform: none; opacity: 0.5; }
+    30% { transform: translateY(-3px); opacity: 1; }
+  }
+}
+
+/* --- Aparecer al bajar --------------------------------------------------------
+   Solo con html.cc-js (lo pone home.html si no se pidió reducir movimiento):
+   sin JavaScript todo se ve desde el principio. */
+.cc-js [data-aparecer] {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 600ms ease-out, transform 700ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition-delay: var(--retraso, 0ms);
+}
+.cc-js [data-aparecer].cc-visible {
+  opacity: 1;
+  transform: none;
+}
+/* Ilustraciones que entran desde su lado (about.html). En el celular entran
+   hacia arriba como el resto, porque van debajo del texto. */
+@media (min-width: 768px) {
+  .cc-js [data-aparecer='izquierda'] {
+    transform: translateX(-32px);
+  }
+  .cc-js [data-aparecer='derecha'] {
+    transform: translateX(32px);
+  }
+}
+/* Piezas de los ejemplos que entran cuando les toca */
+.cc-js .cc-oculto {
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
+}
+.cc-js .cc-entra {
+  transition: opacity 350ms ease-out, transform 450ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.cc-js .cc-nota {
+  opacity: 0;
+  transition: opacity 400ms ease-out;
+}
+.cc-js .cc-nota-flecha path {
+  stroke-dashoffset: 60;
+  transition: stroke-dashoffset 600ms cubic-bezier(0.32, 0.72, 0, 1) 200ms;
+}
+.cc-js .cc-nota.cc-visible {
+  opacity: 1;
+}
+.cc-js .cc-nota.cc-visible .cc-nota-flecha path {
+  stroke-dashoffset: 0;
+}
+.cc-js .cc-nota.cc-visible .cc-nota-flecha path + path {
+  transition-delay: 650ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-msj,
+  .cc-globo,
+  .cc-formato {
+    transition: none;
+  }
+}
+
+/* --- "Sobre el proyecto": capítulos de la historia --------------------------- */
+@layer components {
+  /* Marca de la línea en forma de punto (sin número) */
+  .cc-linea-punto {
+    @apply mt-1 h-4 w-4 justify-self-center;
+  }
+  .cc-capitulo {
+    @apply pb-14 md:pb-24;
+  }
+  .cc-capitulo-cuerpo {
+    @apply grid gap-8 md:grid-cols-[minmax(0,1fr)_18rem] md:gap-12 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-16;
+  }
+  /* En pantallas anchas, la ilustración va a la izquierda en los capítulos 1 y 3 */
+  .cc-capitulo-imagen-izquierda {
+    @apply md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[24rem_minmax(0,1fr)];
+  }
+  .cc-capitulo-imagen-izquierda > .cc-ilustracion {
+    @apply md:order-first;
+  }
+  .cc-capitulo-etiqueta {
+    @apply text-sm font-medium text-primary;
+  }
+  .cc-capitulo-titulo {
+    @apply mt-1 font-title text-2xl font-bold tracking-[-0.01em] text-primary-dark md:text-3xl;
+  }
+  .cc-capitulo-texto {
+    @apply mt-4 max-w-xl space-y-4 text-base leading-relaxed text-neutral-mid md:text-[17px];
+  }
+  .cc-ilustracion {
+    @apply w-full max-w-sm overflow-hidden rounded-2xl bg-primary-light md:max-w-none;
+  }
+  .cc-ilustracion img {
+    @apply block h-auto w-full;
+    transition: transform 700ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  @media (hover: hover) {
+    .cc-ilustracion:hover img {
+      transform: scale(1.03);
+    }
+  }
+  .cc-retrato {
+    @apply h-36 w-36 rounded-full bg-primary-light ring-8 ring-primary-light md:h-52 md:w-52;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-ilustracion img {
+    transition: none;
+  }
+}

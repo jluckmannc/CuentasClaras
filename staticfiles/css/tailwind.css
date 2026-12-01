@@ -227,6 +227,26 @@
     @apply border-secondary/30 bg-secondary/10;
   }
 
+  /* Paso 3: opciones con título y una línea de detalle (¿Cómo se reparte?) */
+  .cc-opcion {
+    @apply flex w-full items-start gap-3 rounded-xl border border-neutral-light bg-white px-3.5 py-2.5 text-left transition duration-150 hover:border-primary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99];
+  }
+  .cc-opcion[aria-checked='true'] {
+    @apply border-primary-dark ring-1 ring-primary-dark;
+  }
+  .cc-opcion-marca {
+    @apply mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-neutral-mid/50 transition-colors duration-150;
+  }
+  .cc-opcion[aria-checked='true'] .cc-opcion-marca {
+    @apply border-primary-dark;
+  }
+  .cc-opcion-punto {
+    @apply h-2 w-2 scale-0 rounded-full bg-primary-dark transition-transform duration-150;
+  }
+  .cc-opcion[aria-checked='true'] .cc-opcion-punto {
+    @apply scale-100;
+  }
+
   /* Paso 4: transferencias que se marcan como hechas */
   .cc-transferencia {
     @apply -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left transition duration-150 hover:bg-primary-light/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.985] active:bg-primary-light;
@@ -364,6 +384,301 @@
   .cc-aviso,
   .cc-chip,
   .cc-gasto {
+    transition: none;
+  }
+}
+
+/* ======================================================================== */
+/* Inicio y "Sobre el proyecto" (home.html, about.html; inicio.js, aparecer.js) */
+/* Sin adornos de plantilla: los ejemplos son piezas reales de la app.       */
+/* ======================================================================== */
+@layer components {
+  .cc-boton-portada {
+    @apply min-h-[3.25rem] rounded-xl px-7 text-lg;
+  }
+  .cc-retomar-inicio {
+    @apply -mx-2 flex flex-wrap items-baseline gap-x-1.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40;
+  }
+  /* Tarjeta de ejemplo del resultado: se ve como el paso 4 */
+  .cc-ejemplo {
+    @apply shadow-[0_24px_48px_-20px_rgba(10,37,64,0.35)] sm:p-8;
+  }
+
+  /* Nota "a mano" bajo la tarjeta, con una flecha que se dibuja hacia ella */
+  .cc-nota {
+    @apply mt-4 flex items-end justify-end gap-1 pr-2 text-right text-sm leading-snug text-primary-dark/80;
+  }
+  .cc-nota > span {
+    @apply max-w-[15rem] -rotate-1;
+  }
+  .cc-nota-flecha {
+    @apply -mb-1 h-11 w-12 shrink-0;
+    fill: none;
+    stroke: theme('colors.secondary.DEFAULT');
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .cc-nota-flecha path {
+    stroke-dasharray: 60;
+    stroke-dashoffset: 0;
+  }
+
+  /* Títulos de sección: alineados a la izquierda, como el resto de la app */
+  .cc-titulo-seccion {
+    @apply font-title text-2xl font-bold tracking-[-0.01em] text-primary-dark md:text-4xl;
+  }
+  .cc-subtitulo-seccion {
+    @apply mt-3 max-w-md text-base leading-relaxed text-neutral-mid md:text-lg;
+  }
+
+  /* Cómo funciona: línea de pasos que se llena al bajar (inicio.js) */
+  .cc-linea {
+    @apply relative;
+  }
+  .cc-linea::before,
+  .cc-linea-relleno {
+    @apply absolute left-4 w-0.5 -translate-x-1/2 rounded-full;
+    top: var(--linea-inicio, 1rem);
+  }
+  .cc-linea::before {
+    content: '';
+    @apply bg-neutral-light;
+    height: var(--linea-alto, calc(100% - 2rem));
+  }
+  .cc-linea-relleno {
+    @apply z-[1] bg-primary-dark;
+    height: var(--linea-relleno, 0px);
+  }
+  .cc-linea-paso {
+    @apply relative grid grid-cols-[2rem_minmax(0,1fr)] gap-x-4 pb-10 last:pb-0 md:gap-x-6;
+  }
+  .cc-linea-marca {
+    @apply relative z-[2] flex h-8 w-8 items-center justify-center rounded-full bg-white text-sm font-semibold text-neutral-mid ring-2 ring-inset ring-neutral-light;
+    transition: background-color 300ms, color 300ms, box-shadow 300ms;
+  }
+  .cc-linea-marca svg {
+    @apply hidden;
+  }
+  .cc-paso-activo .cc-linea-marca {
+    @apply bg-primary-dark text-white ring-0;
+    box-shadow: 0 0 0 4px rgba(0, 119, 255, 0.15);
+  }
+  .cc-paso-hecho .cc-linea-marca {
+    box-shadow: none;
+  }
+  .cc-paso-hecho .cc-linea-numero {
+    @apply hidden;
+  }
+  .cc-paso-hecho .cc-linea-marca svg {
+    @apply block;
+  }
+  .cc-linea-titulo {
+    @apply pt-1 text-lg font-semibold text-primary-dark;
+  }
+  .cc-linea-texto {
+    @apply mt-1 max-w-md text-sm leading-relaxed text-neutral-mid md:text-base;
+  }
+  .cc-linea-ejemplo {
+    @apply mt-4 max-w-sm rounded-xl bg-primary-light px-4 py-3 text-sm text-primary-dark;
+  }
+  .cc-linea-fila {
+    @apply flex items-baseline justify-between gap-3 py-1.5 tabular-nums;
+  }
+
+  /* Casos: texto a un lado, la pieza real de la app al otro */
+  .cc-caso {
+    @apply grid gap-5 py-8 md:grid-cols-2 md:items-center md:gap-12 md:py-10;
+  }
+  .cc-caso-titulo {
+    @apply text-lg font-semibold text-primary-dark md:text-xl;
+  }
+  .cc-caso-texto {
+    @apply mt-1 max-w-sm leading-relaxed text-neutral-mid;
+  }
+  .cc-caso-ejemplo {
+    @apply w-full max-w-md rounded-2xl bg-primary-light p-4 sm:p-5 md:justify-self-end;
+  }
+  /* Compartir: formatos (Texto, PDF, Imagen) que se marcan cuando llegan al chat */
+  .cc-formato {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-neutral-light bg-white px-3 py-1.5 text-sm font-medium text-primary-dark;
+    transition: background-color 300ms, border-color 300ms, color 300ms;
+  }
+  .cc-formato svg {
+    @apply h-4 w-4;
+  }
+  .cc-formato-activo {
+    @apply border-primary-dark bg-primary-dark text-white;
+  }
+
+  /* Compartir: celular con el chat del grupo (alto fijo: la fila no cambia de alto) */
+  .cc-telefono {
+    @apply mx-auto w-full max-w-[19rem] rounded-[2.25rem] bg-primary-dark p-2 shadow-[0_30px_60px_-25px_rgba(10,37,64,0.55)] md:mx-0;
+  }
+  .cc-telefono-pantalla {
+    @apply overflow-hidden rounded-[1.8rem] bg-[#e8eff7];
+  }
+  .cc-telefono-cabecera {
+    @apply flex items-center gap-2.5 bg-white px-4 pb-2.5 pt-4;
+  }
+  .cc-chat {
+    @apply flex h-[23rem] flex-col justify-end overflow-hidden px-3 pb-3;
+  }
+  /* Cada mensaje entra estirándose desde alto 0 (los de arriba suben solos) */
+  .cc-msj {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition: grid-template-rows 450ms cubic-bezier(0.32, 0.72, 0, 1), opacity 300ms ease-out;
+  }
+  .cc-msj-oculto {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  .cc-msj-interior {
+    @apply flex min-h-0 overflow-hidden;
+  }
+  .cc-msj-mio .cc-msj-interior {
+    @apply justify-end;
+  }
+  .cc-globo {
+    @apply mt-2 max-w-[86%] rounded-2xl px-3 py-2 text-[12.5px] leading-snug shadow-sm;
+    transition: transform 450ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .cc-msj-oculto .cc-globo {
+    transform: translateY(10px) scale(0.94);
+  }
+  .cc-globo-otro {
+    @apply origin-bottom-left rounded-bl-md bg-white text-primary-dark;
+  }
+  .cc-msj-mio .cc-globo {
+    @apply origin-bottom-right rounded-br-md bg-primary text-white;
+  }
+  .cc-globo-hora {
+    @apply mt-1 flex items-center justify-end gap-1 text-[10px] opacity-70;
+  }
+  .cc-puntos {
+    @apply flex items-center gap-1 py-3;
+  }
+  .cc-puntos span {
+    @apply h-1.5 w-1.5 rounded-full bg-neutral-mid/60;
+    animation: cc-escribe 1s ease-in-out infinite;
+  }
+  .cc-puntos span:nth-child(2) {
+    animation-delay: 150ms;
+  }
+  .cc-puntos span:nth-child(3) {
+    animation-delay: 300ms;
+  }
+  @keyframes cc-escribe {
+    0%, 60%, 100% { transform: none; opacity: 0.5; }
+    30% { transform: translateY(-3px); opacity: 1; }
+  }
+}
+
+/* --- Aparecer al bajar --------------------------------------------------------
+   Solo con html.cc-js (lo pone home.html si no se pidió reducir movimiento):
+   sin JavaScript todo se ve desde el principio. */
+.cc-js [data-aparecer] {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 600ms ease-out, transform 700ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition-delay: var(--retraso, 0ms);
+}
+.cc-js [data-aparecer].cc-visible {
+  opacity: 1;
+  transform: none;
+}
+/* Ilustraciones que entran desde su lado (about.html). En el celular entran
+   hacia arriba como el resto, porque van debajo del texto. */
+@media (min-width: 768px) {
+  .cc-js [data-aparecer='izquierda'] {
+    transform: translateX(-32px);
+  }
+  .cc-js [data-aparecer='derecha'] {
+    transform: translateX(32px);
+  }
+}
+/* Piezas de los ejemplos que entran cuando les toca */
+.cc-js .cc-oculto {
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
+}
+.cc-js .cc-entra {
+  transition: opacity 350ms ease-out, transform 450ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.cc-js .cc-nota {
+  opacity: 0;
+  transition: opacity 400ms ease-out;
+}
+.cc-js .cc-nota-flecha path {
+  stroke-dashoffset: 60;
+  transition: stroke-dashoffset 600ms cubic-bezier(0.32, 0.72, 0, 1) 200ms;
+}
+.cc-js .cc-nota.cc-visible {
+  opacity: 1;
+}
+.cc-js .cc-nota.cc-visible .cc-nota-flecha path {
+  stroke-dashoffset: 0;
+}
+.cc-js .cc-nota.cc-visible .cc-nota-flecha path + path {
+  transition-delay: 650ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-msj,
+  .cc-globo,
+  .cc-formato {
+    transition: none;
+  }
+}
+
+/* --- "Sobre el proyecto": capítulos de la historia --------------------------- */
+@layer components {
+  /* Marca de la línea en forma de punto (sin número) */
+  .cc-linea-punto {
+    @apply mt-1 h-4 w-4 justify-self-center;
+  }
+  .cc-capitulo {
+    @apply pb-14 md:pb-24;
+  }
+  .cc-capitulo-cuerpo {
+    @apply grid gap-8 md:grid-cols-[minmax(0,1fr)_18rem] md:gap-12 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-16;
+  }
+  /* En pantallas anchas, la ilustración va a la izquierda en los capítulos 1 y 3 */
+  .cc-capitulo-imagen-izquierda {
+    @apply md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[24rem_minmax(0,1fr)];
+  }
+  .cc-capitulo-imagen-izquierda > .cc-ilustracion {
+    @apply md:order-first;
+  }
+  .cc-capitulo-etiqueta {
+    @apply text-sm font-medium text-primary;
+  }
+  .cc-capitulo-titulo {
+    @apply mt-1 font-title text-2xl font-bold tracking-[-0.01em] text-primary-dark md:text-3xl;
+  }
+  .cc-capitulo-texto {
+    @apply mt-4 max-w-xl space-y-4 text-base leading-relaxed text-neutral-mid md:text-[17px];
+  }
+  .cc-ilustracion {
+    @apply w-full max-w-sm overflow-hidden rounded-2xl bg-primary-light md:max-w-none;
+  }
+  .cc-ilustracion img {
+    @apply block h-auto w-full;
+    transition: transform 700ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  @media (hover: hover) {
+    .cc-ilustracion:hover img {
+      transform: scale(1.03);
+    }
+  }
+  .cc-retrato {
+    @apply h-36 w-36 rounded-full bg-primary-light ring-8 ring-primary-light md:h-52 md:w-52;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-ilustracion img {
     transition: none;
   }
 }

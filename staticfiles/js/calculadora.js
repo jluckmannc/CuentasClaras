@@ -197,7 +197,7 @@ function openCalculatorModal(targetInputId) {
   calculatorState.targetInputId = targetInputId;
   // El campo muestra "30.000": a la calculadora se le pasan solo los dígitos.
   calculatorState.expression = normalizeAmountValue(targetInput.value || '');
-  abrirModal(modal, modal.firstElementChild);
+  abrirModal(modal, modal.firstElementChild, { alCancelar: closeCalculatorModal });
   modal.focus();
   updateCalculatorPreview();
 }
