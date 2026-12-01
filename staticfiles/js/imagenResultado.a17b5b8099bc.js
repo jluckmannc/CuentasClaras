@@ -2,7 +2,7 @@
 // Dibuja el resumen "¿Quién le paga a quién?" como imagen PNG, con el mismo
 // estilo de la página, para compartirla (por ejemplo, en WhatsApp).
 // Usa solo <canvas>: no necesita librerías.
-import { formatearPesos } from './format.js';
+import { formatearPesos } from "./format.2c90d136b465.js";
 
 const ANCHO = 1080;
 const MARGEN = 48;          // fondo alrededor de la tarjeta

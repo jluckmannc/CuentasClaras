@@ -1,7 +1,7 @@
 // ui.js
 // Utilidades de interfaz compartidas por los pasos del wizard.
 
-import { preferirMenosMovimiento, abrirModal, cerrarModal } from './animaciones.js';
+import { preferirMenosMovimiento, abrirModal, cerrarModal } from "./animaciones.2a6b13ec6fa7.js";
 
 export { preferirMenosMovimiento };
 

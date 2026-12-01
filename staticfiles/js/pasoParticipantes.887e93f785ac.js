@@ -1,11 +1,11 @@
 // pasoParticipantes.js
 // Paso 1: quiénes participaron y, opcionalmente, por cuántas personas paga cada uno.
-import { participantsList, gastosList, topesReparto, wizardDemoActive, cargarDatos } from './stateManager.js';
-import { normalizarNombre, claveNombre, plural, formatearPesos } from './format.js';
-import { leerGuardado, borrarGuardado } from './guardado.js';
-import { h, icono, marcarCampo, mostrarMensaje, confirmar, mostrarAviso, enfocarCampo } from './ui.js';
-import { cuposDe } from './calculos.js';
-import { transicionar, transicionarLista, aparecer, desvanecer } from './animaciones.js';
+import { participantsList, gastosList, topesReparto, cubrenReparto, wizardDemoActive, cargarDatos } from "./stateManager.0c5eb7f080f8.js";
+import { normalizarNombre, claveNombre, plural, formatearPesos } from "./format.2c90d136b465.js";
+import { leerGuardado, borrarGuardado } from "./guardado.efd797eaa2a8.js";
+import { h, icono, marcarCampo, mostrarMensaje, confirmar, mostrarAviso, enfocarCampo } from "./ui.7ce4bbe9d0fb.js";
+import { cuposDe } from "./calculos.96c137c993cd.js";
+import { transicionar, transicionarLista, aparecer, desvanecer } from "./animaciones.2a6b13ec6fa7.js";
 
 const MIN_PARTICIPANTES = 2;
 const MAX_CUPOS = 15;
@@ -146,6 +146,11 @@ async function quitarParticipante(nombre) {
     }
   }
   delete topesReparto[nombre];
+  delete cubrenReparto[nombre];
+  Object.keys(cubrenReparto).forEach((otro) => {
+    cubrenReparto[otro] = cubrenReparto[otro].filter((quien) => quien !== nombre);
+    if (!cubrenReparto[otro].length) delete cubrenReparto[otro];
+  });
   if (personaCupos === nombre) personaCupos = '';
 
   renderAnimado();

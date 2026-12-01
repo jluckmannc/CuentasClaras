@@ -2,15 +2,15 @@
 // Paso 4: quién le paga a quién, agrupado por quien tiene que pagar.
 // Cada transferencia se puede marcar como hecha (queda guardado en este
 // dispositivo) y el resumen se comparte como PDF, imagen o texto.
-import { participantsList, gastosList, topesReparto, wizardDemoActive, copiaDatos } from './stateManager.js';
-import { totalDe, cuposDe, propinaDe } from './calculos.js';
-import { formatearPesos } from './format.js';
-import { h, icono, mostrarAviso, confirmar, barraFlotante } from './ui.js';
-import { pedirResultado, pedirPdf } from './apiService.js';
-import { guardarResultado, marcarHecha, borrarGuardado, claveTransferencia } from './guardado.js';
-import { crearImagen } from './imagenResultado.js';
-import { detenerAutoguardado } from './autoguardado.js';
-import { transicionar, entrarEnCascada, latir, girarFlecha } from './animaciones.js';
+import { participantsList, gastosList, topesReparto, cubrenReparto, wizardDemoActive, copiaDatos } from "./stateManager.0c5eb7f080f8.js";
+import { totalDe, cuposDe, propinaDe } from "./calculos.96c137c993cd.js";
+import { formatearPesos } from "./format.2c90d136b465.js";
+import { h, icono, mostrarAviso, confirmar, barraFlotante } from "./ui.7ce4bbe9d0fb.js";
+import { pedirResultado, pedirPdf } from "./apiService.018140f71826.js";
+import { guardarResultado, marcarHecha, borrarGuardado, claveTransferencia } from "./guardado.efd797eaa2a8.js";
+import { crearImagen } from "./imagenResultado.a17b5b8099bc.js";
+import { detenerAutoguardado } from "./autoguardado.860be292938e.js";
+import { transicionar, entrarEnCascada, latir, girarFlecha } from "./animaciones.2a6b13ec6fa7.js";
 
 let el = {};
 const estado = {
@@ -26,15 +26,20 @@ const estado = {
 // Payload de POST /procesar-gastos/ y /exportar-pdf/ (ver applications/balances/validators.py):
 // - expenses: el monto va con la propina ya sumada; `tip` dice cuánto es propina (solo para el PDF);
 // - people: cuántas personas cubre cada uno (en el orden del grupo);
-// - caps: "paga como máximo" del paso 3.
+// - caps: "paga como máximo" del paso 3;
+// - covered_by: quiénes cubren lo que no paga cada persona con máximo (solo si se eligió).
 export function construirPayload() {
   const caps = Object.fromEntries(
     Object.entries(topesReparto).filter(([, monto]) => monto !== null && monto !== undefined)
   );
+  const coveredBy = Object.fromEntries(
+    Object.entries(cubrenReparto).filter(([nombre, quienes]) => nombre in caps && quienes.length)
+  );
   return {
     expenses: gastosList.map((gasto) => ({ ...gasto, expense_amount: totalDe(gasto), tip: propinaDe(gasto) })),
     people: participantsList.map((p) => ({ name: p.nombre, headcount: cuposDe(p) })),
-    caps
+    caps,
+    covered_by: coveredBy
   };
 }
 
@@ -312,12 +317,12 @@ function render() {
 }
 
 // --- Detalle por persona (desplegable) -------------------------------------------
-// Para quien quiera revisar la cuenta: le tocaba − pagó = lo que paga o recibe.
+// Para quien quiera revisar la cuenta: su parte − lo que pagó = lo que paga o recibe.
 function filaPersona(p) {
   const extras = [];
   if (p.cupos > 1) extras.push(`paga por ${p.cupos}`);
   if (p.tope !== null && p.tope !== undefined && p.cuota < p.cuota_base) {
-    extras.push(p.cuota === 0 ? 'no paga su parte' : `máximo ${formatearPesos(p.cuota)}`);
+    extras.push(p.cuota === 0 ? 'no paga' : `máximo ${formatearPesos(p.cuota)}`);
   }
   let resultado = 'Al día';
   let clase = 'text-neutral-mid';
@@ -338,7 +343,7 @@ function filaPersona(p) {
         extras.length ? h('span', { class: 'ml-1.5 text-[11px] font-normal text-neutral-mid' }, extras.join(' · ')) : null),
       h('p', { class: `shrink-0 text-sm font-semibold tabular-nums ${clase}` }, resultado)),
     h('p', { class: 'mt-0.5 text-xs tabular-nums text-neutral-mid' },
-      `Le tocaba ${formatearPesos(p.cuota)} · pagó ${formatearPesos(p.pagado)}`)
+      `Su parte ${formatearPesos(p.cuota)} · pagó ${formatearPesos(p.pagado)}`)
   );
 }
 

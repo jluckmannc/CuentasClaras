@@ -5,10 +5,10 @@
 // poco después de cualquier interacción (tocar, escribir, teclas) y al cambiar
 // de paso. Como solo se escribe si algo cambió, es barato. Además se guarda al
 // salir o recargar la página y al pasar a otra app en el celular.
-import { participantsList, gastosList, wizardDemoActive, copiaDatos } from './stateManager.js';
-import { getPasoActual } from './wizard.js';
-import { guardarBorrador } from './guardado.js';
-import { totalDe } from './calculos.js';
+import { participantsList, gastosList, wizardDemoActive, copiaDatos } from "./stateManager.0c5eb7f080f8.js";
+import { getPasoActual } from "./wizard.ae00baff0662.js";
+import { guardarBorrador } from "./guardado.efd797eaa2a8.js";
+import { totalDe } from "./calculos.96c137c993cd.js";
 
 const ESPERA_MS = 400;
 let temporizador = null;

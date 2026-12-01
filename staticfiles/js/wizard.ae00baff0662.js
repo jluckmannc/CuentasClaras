@@ -1,9 +1,9 @@
 // wizard.js
 // Navegación entre pasos: secciones visibles, indicador de pasos, URL (#pasoN)
 // e historial del navegador (Atrás/Adelante).
-import { participantsList, gastosList, wizardDemoActive } from './stateManager.js';
-import { preferirMenosMovimiento } from './ui.js';
-import { entrarPaso } from './animaciones.js';
+import { participantsList, gastosList, wizardDemoActive } from "./stateManager.0c5eb7f080f8.js";
+import { preferirMenosMovimiento } from "./ui.7ce4bbe9d0fb.js";
+import { entrarPaso } from "./animaciones.2a6b13ec6fa7.js";
 
 const TOTAL_PASOS = 4;
 const SECCIONES = {
@@ -89,7 +89,7 @@ const CIRCULO = {
   actual: `${CIRCULO_BASE} bg-primary-dark text-white ring-4 ring-primary/15`,
   pendiente: `${CIRCULO_BASE} bg-neutral-light text-primary-dark`
 };
-const ETIQUETA_BASE = 'mt-1 text-[11px] sm:text-xs font-body whitespace-nowrap transition-colors duration-300';
+const ETIQUETA_BASE = 'mt-1 text-[11px] max-[359px]:text-[10px] sm:text-xs font-body whitespace-nowrap transition-colors duration-300';
 const ETIQUETA = {
   completado: `${ETIQUETA_BASE} text-primary-dark underline-offset-2 group-hover:underline`,
   actual: `${ETIQUETA_BASE} text-primary-dark font-semibold`,
