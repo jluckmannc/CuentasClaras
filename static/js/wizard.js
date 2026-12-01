@@ -89,7 +89,7 @@ const CIRCULO = {
   actual: `${CIRCULO_BASE} bg-primary-dark text-white ring-4 ring-primary/15`,
   pendiente: `${CIRCULO_BASE} bg-neutral-light text-primary-dark`
 };
-const ETIQUETA_BASE = 'mt-1 text-[11px] sm:text-xs font-body whitespace-nowrap transition-colors duration-300';
+const ETIQUETA_BASE = 'mt-1 text-[11px] max-[359px]:text-[10px] sm:text-xs font-body whitespace-nowrap transition-colors duration-300';
 const ETIQUETA = {
   completado: `${ETIQUETA_BASE} text-primary-dark underline-offset-2 group-hover:underline`,
   actual: `${ETIQUETA_BASE} text-primary-dark font-semibold`,
