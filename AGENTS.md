@@ -174,7 +174,7 @@ La pantalla es minimalista:
 - las excepciones (cupos, montos máximos) se explican en una nota (`notas` de la respuesta);
 - "Ver cuánto pagó cada uno" despliega, solo si se pide, la parte de cada persona y cuánto pagó (sin agregar contenido a la vista principal);
 - si nadie le debe a nadie, se dice así;
-- se comparte como PDF (`POST /exportar-pdf/`, archivo real generado en el servidor), como imagen PNG (generada en el navegador con canvas) o como texto con formato de WhatsApp. En el celular se abre el menú de compartir del sistema; en el computador se descarga.
+- se comparte como PDF (`POST /exportar-pdf/`, archivo real generado en el servidor), como imagen PNG (generada en el navegador con canvas) o como texto con formato de WhatsApp. En el celular se abre el menú de compartir del sistema; en el computador se descarga. Si alguien ya transfirió, la imagen y el PDF se ven como la pantalla: el avance ("1 de 3 hechas · Faltan $3.200" con su barra, o "Todo pagado"), un check y tachado en lo hecho y un círculo vacío en lo pendiente; si nadie ha transferido, solo quién le paga a quién.
 
 ---
 
