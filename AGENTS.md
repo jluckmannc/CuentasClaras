@@ -85,13 +85,14 @@ CuentasClaras/
 │       ├── format.js             # formato de montos, nombres y textos
 │       ├── ui.js                 # utilidades de interfaz compartidas
 │       ├── stateManager.js       # estado en memoria + datos demo
-│       └── apiService.js         # fetch al backend (CSRF y errores)
+│       ├── apiService.js         # fetch al backend (CSRF y errores)
+│       └── inicio.js             # página de inicio: tarjeta de ejemplo y "Tu última cuenta"
 ├── templates/
 │   ├── base.html
 │   ├── balances/
 │   │   └── wizard.html
 │   └── static_pages/
-│       ├── home.html
+│       ├── home.html            # inicio: sin imágenes pesadas (íconos SVG en el HTML)
 │       └── about.html
 ├── manage.py
 ├── package.json

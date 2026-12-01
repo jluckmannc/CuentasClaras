@@ -387,3 +387,87 @@
     transition: none;
   }
 }
+
+/* ======================================================================== */
+/* Página de inicio (templates/static_pages/home.html, static/js/inicio.js)  */
+/* ======================================================================== */
+@layer components {
+  /* "Las cuentas claras conservan la amistad" sobre el titular */
+  .cc-lema {
+    @apply inline-flex items-center gap-2 rounded-full border border-primary/15 bg-white px-3 py-1 text-xs font-medium text-primary-dark shadow-sm;
+  }
+  .cc-boton-portada {
+    @apply min-h-[3.25rem] gap-2 rounded-xl px-7 text-lg shadow-[0_8px_20px_-8px_rgba(255,90,77,0.55)];
+  }
+  .cc-retomar-inicio {
+    @apply -mx-2 flex flex-wrap items-baseline gap-x-1.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40;
+  }
+  /* Tarjeta de ejemplo del resultado: se ve como el paso 4 */
+  .cc-ejemplo {
+    @apply shadow-[0_24px_48px_-20px_rgba(10,37,64,0.35)] sm:p-8;
+  }
+
+  .cc-titulo-seccion {
+    @apply text-center font-title text-2xl font-bold tracking-[-0.01em] text-primary-dark md:text-4xl;
+  }
+  .cc-subtitulo-seccion {
+    @apply mx-auto mt-3 max-w-xl text-center text-base leading-relaxed text-neutral-mid md:text-lg;
+  }
+
+  /* Cómo funciona: en el celular, una línea de tiempo vertical; desde md, en fila
+     con una línea entre los números (como el indicador de pasos del wizard). */
+  .cc-paso-inicio {
+    @apply relative flex gap-4 pb-8 last:pb-0 md:flex-col md:items-center md:pb-0 md:text-center;
+  }
+  .cc-paso-inicio:not(:last-child)::before {
+    content: '';
+    @apply absolute left-4 top-10 bottom-1 w-0.5 -translate-x-1/2 rounded-full bg-neutral-light md:left-[calc(50%+1.75rem)] md:right-[calc(-50%-0.25rem)] md:top-4 md:bottom-auto md:h-0.5 md:w-auto md:translate-x-0;
+  }
+  .cc-paso-numero {
+    @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-dark text-sm font-semibold text-white ring-4 ring-primary/10;
+  }
+  .cc-paso-texto {
+    @apply pt-1 text-sm leading-relaxed text-neutral-mid md:pt-0 md:text-base;
+  }
+  .cc-paso-titulo {
+    @apply mb-1 text-base font-semibold text-primary-dark md:mt-4 md:text-lg;
+  }
+
+  /* Pensado para la vida real */
+  .cc-caso {
+    @apply flex items-start gap-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-primary-dark/5 transition duration-300 hover:-translate-y-1 hover:shadow-md;
+  }
+  .cc-caso-visible {
+    @apply -translate-y-1 shadow-md;
+  }
+  .cc-caso-icono {
+    @apply flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/[0.07] text-primary-dark;
+  }
+  .cc-caso-icono svg {
+    @apply h-7 w-7;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .cc-caso-icono .cc-acento {
+    stroke: theme('colors.secondary.DEFAULT');
+  }
+  .cc-caso-titulo {
+    @apply font-semibold text-primary-dark;
+  }
+  .cc-caso-texto {
+    @apply mt-1 text-sm leading-relaxed text-neutral-mid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-caso {
+    transition: none;
+  }
+  .cc-caso:hover,
+  .cc-caso-visible {
+    transform: none;
+  }
+}
