@@ -37,14 +37,14 @@
     <!-- Paso 1: Participantes                                               -->
     <!-- ================================================================== -->
     <section id="step-participants" class="cc-tarjeta max-w-sm md:max-w-md mb-8" aria-labelledby="p-titulo">
-      <!-- Último resumen guardado en este dispositivo (guardado.js) -->
+      <!-- Lo último ingresado en este dispositivo (guardado.js) -->
       <div id="p-retomar" class="hidden mb-5 flex items-center gap-3 rounded-xl bg-primary-light py-2.5 pl-4 pr-2">
         <div class="min-w-0 flex-1">
-          <p class="text-sm font-semibold text-primary-dark">Tu último resumen</p>
+          <p class="text-sm font-semibold text-primary-dark">Tu última cuenta</p>
           <p id="p-retomar-detalle" class="text-xs leading-snug text-neutral-mid"></p>
         </div>
-        <button id="p-retomar-ver" type="button" class="cc-boton-chico">Ver</button>
-        <button id="p-retomar-descartar" type="button" class="cc-persona-quitar" aria-label="Descartar el resumen guardado"></button>
+        <button id="p-retomar-ver" type="button" class="cc-boton-chico">Continuar</button>
+        <button id="p-retomar-descartar" type="button" class="cc-persona-quitar" aria-label="Descartar lo guardado"></button>
       </div>
       <h2 id="p-titulo" class="cc-titulo-paso">¿Quiénes compartieron los gastos?</h2>
       <p class="cc-subtitulo-paso mb-6">Agrega a todas las personas que participaron en los gastos compartidos.</p>
@@ -444,6 +444,14 @@
         <div id="res-total-fila" class="hidden mt-4 flex items-baseline justify-between gap-4">
           <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-mid">Total</p>
           <p id="res-total" class="text-lg font-semibold text-primary-dark whitespace-nowrap tabular-nums"></p>
+        </div>
+
+        <!-- Cuánto le tocaba y cuánto pagó cada uno: cerrado; se abre solo si se pide -->
+        <div id="res-detalle-bloque" class="hidden mt-2">
+          <button id="res-detalle-boton" type="button" class="cc-tactil flex items-center gap-1 text-xs font-medium text-primary underline-offset-2 hover:underline" aria-expanded="false" aria-controls="res-detalle">
+            <span id="res-detalle-texto">Ver cuánto pagó cada uno</span>
+          </button>
+          <ul id="res-detalle" class="hidden mt-3 divide-y divide-neutral-light rounded-xl border border-neutral-light" aria-label="Cuánto le tocaba y cuánto pagó cada uno"></ul>
         </div>
 
         <!-- Solo en celulares que comparten el PDF: por si se quiere guardar en vez de enviar -->
