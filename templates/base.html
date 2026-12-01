@@ -28,7 +28,10 @@
           mobileMenu.classList.remove('max-h-0');
           mobileMenu.classList.add('max-h-[300px]');
         }
+        // Cerrado, el menú no se ve: sus enlaces no deben recibir foco con Tab.
+        mobileMenu.inert = isOpen;
         menuBtn.setAttribute('aria-expanded', String(!isOpen));
+        menuBtn.setAttribute('aria-label', isOpen ? 'Abrir menú' : 'Cerrar menú');
       });
     });
   </script>
@@ -70,7 +73,7 @@
     </div>
     <!-- Menú móvil -->
     {% with actual=request.resolver_match.url_name %}
-    <div id="mobile-menu" class="md:hidden max-h-0 overflow-hidden transition-all duration-500 ease-in-out">
+    <div id="mobile-menu" inert class="md:hidden max-h-0 overflow-hidden transition-all duration-500 ease-in-out">
       <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
         <a href="{% url 'home' %}" {% if actual == 'home' %}aria-current="page"{% endif %} class="cc-nav-link block text-base">Inicio</a>
         <a href="{% url 'wizard' %}" {% if actual == 'wizard' %}aria-current="page"{% endif %} class="cc-nav-link block text-base">Organizar gastos</a>
