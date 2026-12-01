@@ -20,9 +20,11 @@ const filasAbiertas = new Set();
 // y cómo se reparte entre ellos ('iguales' o 'proporcional', según su parte).
 const edicion = { persona: '', cubren: null, forma: 'iguales' };
 
+// Cada opción muestra los montos que resultan (si ya hay monto): así se entiende
+// sin explicaciones. Antes de escribir el monto, una frase corta.
 const FORMAS = [
-  { valor: 'iguales', texto: 'Por igual' },
-  { valor: 'proporcional', texto: 'Según su parte' }
+  { valor: 'iguales', titulo: 'En partes iguales', ayuda: 'Todos ponen lo mismo.' },
+  { valor: 'proporcional', titulo: 'Según lo que consumió cada uno', ayuda: 'Pone más quien consumió más.' }
 ];
 
 // Igual que render(), pero animado: filas que se abren/cierran y el editor que
@@ -130,10 +132,10 @@ function cubrenConEdicion() {
   return cubren;
 }
 
-function formaConEdicion() {
+function formaConEdicion(valor = edicion.forma) {
   const forma = { ...formaCubrir };
   delete forma[edicion.persona];
-  if (edicion.forma === 'proporcional') forma[edicion.persona] = 'proporcional';
+  if (valor === 'proporcional') forma[edicion.persona] = 'proporcional';
   return forma;
 }
 
@@ -169,14 +171,15 @@ function cerrarEditor() {
   filaDe(nombre)?.querySelector('[data-accion="maximo"]')?.focus({ preventScroll: true });
 }
 
-// Simula el máximo que se está escribiendo, sin guardarlo todavía.
-function simulacion() {
+// Simula el máximo que se está escribiendo, sin guardarlo todavía. `valorForma`
+// permite ver cómo quedaría con la otra forma de repartir (para las opciones).
+function simulacion(valorForma = edicion.forma) {
   const persona = edicion.persona;
   if (!persona) return { estado: 'sin-persona' };
 
   // Lo que le tocaría a cada uno si esta persona NO tuviera máximo.
   const cubren = cubrenConEdicion();
-  const forma = formaConEdicion();
+  const forma = formaConEdicion(valorForma);
   const sinMaximo = repartoActual({ ...topesReparto, [persona]: undefined }, cubren, forma);
   const montosSinMaximo = new Map(sinMaximo.personas.map((p) => [p.nombre, p.monto]));
   const corresponde = montosSinMaximo.get(persona);
@@ -224,7 +227,7 @@ function renderExplicacion() {
     const quienes = sim.aportes.length === 1
       ? `los cubre ${sim.aportes[0].nombre}`
       : `los cubren ${unirLista(sim.aportes.map((a) => `${a.nombre} (${formatearPesos(a.monto)})`))}${
-        edicion.forma === 'proporcional' ? ', según lo que le toca a cada uno' : ''
+        edicion.forma === 'proporcional' ? ', según lo que consumió cada uno' : ''
       }`;
     texto = `${inicio} Faltan ${formatearPesos(sim.diferencia)}: ${quienes}.`;
   } else if (sim.estado === 'sin-cubren') {
@@ -237,6 +240,7 @@ function renderExplicacion() {
   el.explicacion.classList.toggle('text-neutral-mid', !error);
   el.campo.classList.toggle('cc-campo-error', error);
   el.guardar.disabled = sim.estado !== 'ok';
+  actualizarForma();
 }
 
 function guardarMaximo() {
@@ -283,28 +287,56 @@ function renderCubren() {
   );
 }
 
-// "Partes iguales" o "Según su parte": solo tiene sentido si cubren dos o más.
+// "En partes iguales" o "Según lo que consumió cada uno": solo tiene sentido si
+// cubren dos o más. Los botones se crean una vez al abrir el editor y después
+// solo se actualizan (así no pierden el foco al elegir).
 function renderForma() {
+  el.forma.replaceChildren(
+    ...FORMAS.map(({ valor, titulo }) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          role: 'radio',
+          class: 'cc-opcion',
+          dataset: { valor },
+          onClick: () => {
+            edicion.forma = valor;
+            renderExplicacion();
+            actualizarMontos();
+          }
+        },
+        h('span', { class: 'cc-opcion-marca', 'aria-hidden': 'true' }, h('span', { class: 'cc-opcion-punto' })),
+        h(
+          'span',
+          { class: 'min-w-0' },
+          h('span', { class: 'block text-sm font-medium text-primary-dark' }, titulo),
+          h('span', { class: 'block text-xs text-neutral-mid', dataset: { rol: 'vista' } })
+        )
+      )
+    )
+  );
+  actualizarForma();
+}
+
+// "Bruno $5.000 · Carla $5.000" (hasta tres; el resto, "y 2 más").
+function resumenAportes(aportes) {
+  const visibles = aportes.slice(0, 3).map((a) => `${a.nombre} ${formatearPesos(a.monto)}`).join(' · ');
+  return aportes.length > 3 ? `${visibles} y ${aportes.length - 3} más` : visibles;
+}
+
+function actualizarForma() {
+  if (!edicion.persona) return;
   const candidatos = candidatosParaCubrir(edicion.persona);
   const cuantos = edicion.cubren ? edicion.cubren.size : candidatos.length;
   el.formaBloque.classList.toggle('hidden', cuantos < 2);
-  el.forma.replaceChildren(
-    ...FORMAS.map(({ valor, texto }) =>
-      chip({
-        texto,
-        tipo: 'unico',
-        seleccionado: edicion.forma === valor,
-        alTocar: () => {
-          edicion.forma = valor;
-          el.forma.querySelectorAll('.cc-chip').forEach((boton) => {
-            boton.setAttribute('aria-checked', String(boton.dataset.nombre === texto));
-          });
-          renderExplicacion();
-          actualizarMontos();
-        }
-      })
-    )
-  );
+  el.forma.querySelectorAll('.cc-opcion').forEach((boton) => {
+    const { valor } = boton.dataset;
+    boton.setAttribute('aria-checked', String(edicion.forma === valor));
+    const sim = simulacion(valor);
+    boton.querySelector('[data-rol="vista"]').textContent =
+      sim.estado === 'ok' ? resumenAportes(sim.aportes) : FORMAS.find((f) => f.valor === valor).ayuda;
+  });
 }
 
 function alternarCubre(nombre, candidatos) {
@@ -316,7 +348,6 @@ function alternarCubre(nombre, candidatos) {
   el.cubren.querySelectorAll('.cc-chip').forEach((boton) => {
     boton.setAttribute('aria-pressed', String(!edicion.cubren || edicion.cubren.has(boton.dataset.nombre)));
   });
-  renderForma();
   renderExplicacion();
   actualizarMontos();
 }

@@ -72,7 +72,7 @@ def notas_del_reparto(personas: list[Persona], proporcional: set[str] = frozense
             detalle = unir_lista([f"{nombre} ({formatear_pesos(monto)})" for nombre, monto in cubren])
             # Si todos se reparten según su parte, se dice: explica por qué los montos difieren.
             segun = all(p.nombre in proporcional for p in con_tope)
-            texto += f" Lo que falta ({falta}) lo cubren {detalle}" + (", según lo que le toca a cada uno." if segun else ".")
+            texto += f" Lo que falta ({falta}) lo cubren {detalle}" + (", según lo que consumió cada uno." if segun else ".")
         notas.append(texto)
 
     return notas

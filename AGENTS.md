@@ -149,7 +149,7 @@ Cada gasto tiene la forma:
 
 ### Paso 3 — Reparto
 
-Muestra cuánto le toca a cada persona (con el detalle por gasto) antes del resultado final, y permite una excepción: "paga como máximo $X" (tope). Lo que falta lo cubren los demás, o solo quienes se elijan en el editor ("¿Quiénes cubren lo que falta?"), y se elige "¿Cómo se reparte?": **Por igual** (partes iguales contando cupos, lo predeterminado) o **Según su parte** (a quien le toca más, pone más). La explicación muestra la cuenta con montos ("Faltan $10.000: los cubren Bruno ($5.000) y Carla ($5.000)"), para que cualquiera pueda comprobarla.
+Muestra cuánto le toca a cada persona (con el detalle por gasto) antes del resultado final, y permite una excepción: "paga como máximo $X" (tope). Lo que falta lo cubren los demás, o solo quienes se elijan en el editor ("¿Quiénes cubren lo que falta?"), y se elige "¿Cómo se reparte?": **En partes iguales** (contando cupos, lo predeterminado) o **Según lo que consumió cada uno** (pone más quien consumió más). Cada opción muestra los montos que resultan. La explicación muestra la cuenta con montos ("Faltan $10.000: los cubren Bruno ($5.000) y Carla ($5.000)"), para que cualquiera pueda comprobarla.
 
 En el paso 1 se puede indicar que alguien "paga por más personas" (`cupos`, por ejemplo un papá que paga por su familia): cuenta como esa cantidad de personas en cada gasto donde participa.
 

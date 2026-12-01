@@ -227,6 +227,26 @@
     @apply border-secondary/30 bg-secondary/10;
   }
 
+  /* Paso 3: opciones con título y una línea de detalle (¿Cómo se reparte?) */
+  .cc-opcion {
+    @apply flex w-full items-start gap-3 rounded-xl border border-neutral-light bg-white px-3.5 py-2.5 text-left transition duration-150 hover:border-primary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99];
+  }
+  .cc-opcion[aria-checked='true'] {
+    @apply border-primary-dark ring-1 ring-primary-dark;
+  }
+  .cc-opcion-marca {
+    @apply mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-neutral-mid/50 transition-colors duration-150;
+  }
+  .cc-opcion[aria-checked='true'] .cc-opcion-marca {
+    @apply border-primary-dark;
+  }
+  .cc-opcion-punto {
+    @apply h-2 w-2 scale-0 rounded-full bg-primary-dark transition-transform duration-150;
+  }
+  .cc-opcion[aria-checked='true'] .cc-opcion-punto {
+    @apply scale-100;
+  }
+
   /* Paso 4: transferencias que se marcan como hechas */
   .cc-transferencia {
     @apply -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left transition duration-150 hover:bg-primary-light/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.985] active:bg-primary-light;

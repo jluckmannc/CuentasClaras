@@ -291,7 +291,7 @@ class NotasYTransferenciasTests(SimpleTestCase):
         })
         self.assertEqual(datos["notas"], [
             "Andrés paga como máximo $30.000. Lo que falta ($10.000) lo cubren Bruno ($8.000) "
-            "y Carla ($2.000), según lo que le toca a cada uno.",
+            "y Carla ($2.000), según lo que consumió cada uno.",
         ])
 
     def test_tope_cubierto_por_una_sola_persona(self):
