@@ -6,7 +6,7 @@
 // mientras se escribe el monto, la lista muestra en vivo cómo queda el reparto.
 // En el código se le sigue llamando "tope" (topesReparto en stateManager.js).
 import { participantsList, gastosList, topesReparto } from './stateManager.js';
-import { formatearPesos, formatearDigitos, enlazarCampoMonto, montoDesdeTexto, plural, unirLista } from './format.js';
+import { formatearPesos, formatearDigitos, enlazarCampoMonto, montoDesdeTexto, marcarProblemaMonto, plural, unirLista } from './format.js';
 import { h, icono, mostrarMensaje, mostrarAviso, enfocarCampo, barraFlotante } from './ui.js';
 import { calcularReparto } from './calculos.js';
 import { transicionarLista, girarFlecha, preferirMenosMovimiento } from './animaciones.js';
@@ -105,6 +105,7 @@ function abrirEditor(nombre) {
   filasAbiertas.add(nombre);
   const tope = topesReparto[nombre];
   el.input.value = tope !== undefined ? formatearDigitos(String(tope)) : '';
+  marcarProblemaMonto(el.input);
   renderAnimado();
   enfocarCampo(el.input, { preventScroll: true });
   // Que el editor quede a la vista cuando termine de abrirse.
@@ -117,6 +118,7 @@ function cerrarEditor() {
   const nombre = edicion.persona;
   edicion.persona = '';
   el.input.value = '';
+  marcarProblemaMonto(el.input);
   renderAnimado();
   filaDe(nombre)?.querySelector('[data-accion="maximo"]')?.focus({ preventScroll: true });
 }
@@ -185,6 +187,7 @@ function guardarMaximo() {
   topesReparto[persona] = sim.monto;
   edicion.persona = '';
   el.input.value = '';
+  marcarProblemaMonto(el.input);
   renderAnimado();
   mostrarAviso(`${persona} pagará como máximo ${formatearPesos(sim.monto)}`);
   filaDe(persona)?.querySelector('[data-accion="maximo"]')?.focus({ preventScroll: true });
@@ -324,6 +327,7 @@ function alternarFila(nombre) {
   if (!abrir && edicion.persona === nombre) {
     edicion.persona = '';
     el.input.value = '';
+    marcarProblemaMonto(el.input);
   }
   renderAnimado();
   const fila = filaDe(nombre);
